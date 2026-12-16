@@ -1,8 +1,26 @@
 # CLAUDE.md: infra24-docs (public documentation site)
 
-This repo is the public documentation site for Infra24, served at **docs.infra24.io**. Everything in it is public: the
-content, the git history and the build output. It is built with Fumadocs, Next.js (static export), TypeScript and MDX, and
+This repo is the public documentation site for Infra24, served at **docs.infra24.io**. The built site is public. The repo
+(`alleeusman/infra24-docs`) is **private** because it holds draft and unreleased pages, but write everything as if it
+will be published: no private material ever goes in, at any status. It is built with Fumadocs, Next.js (static export), TypeScript and MDX, and
 hosted on Cloudflare Pages, independently of the product's EC2 servers.
+
+## Git and deployment are the user's
+
+The user runs every Git and deployment operation personally. Claude implements, tests, validates and prepares changes.
+
+1. **Never do these without the user's explicit approval for that specific action:** staging (`git add`), commits, pushes, creating or merging pull requests, deployments, production infrastructure changes. Approval for one batch does not carry over to the next. Read-only Git commands (`status`, `diff`, `log`, `fetch`) are fine.
+2. **Never use `git add .` or `git add -A`** (nor `git commit -a`). Parallel development often runs in other checkouts and worktrees of this repo; stage files by explicit path only.
+3. **When an independently deployable batch is complete,** hand it over with:
+   - repository and working directory
+   - current branch and intended target branch
+   - the exact files to stage, and the exact `git add <path> ...` commands
+   - a suggested commit message and the exact commit command
+   - the exact push command
+   - the pull request base and compare branches
+   - deployment instructions, if any
+   - verification steps (what to check after merge or deploy, and how)
+4. Don't hold back a completed batch for optional improvements; list those separately.
 
 ## Related projects
 
