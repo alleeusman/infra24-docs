@@ -1,0 +1,67 @@
+---
+title: Explore logs
+description: Filter log lines, follow them live, see the lines around an event, and share or export what you found.
+status: unreleased
+requires:
+  backend: true
+  console: true
+features: [logs-explore, log-processing]
+---
+
+Open **Logs** in the console. It has two tabs:
+
+- **Overview** shows log volume, errors and warnings, and request statistics across your servers.
+- **Explore** is where you search individual lines. The rest of this page is about Explore.
+
+## Filter lines
+
+Click the funnel to add a filter, a chip to change it, and **×** to remove it. You can filter by:
+
+| Filter | Example |
+| --- | --- |
+| Server | `api-prod-1` |
+| Application | the log source name, for example `orders-api` |
+| Level | `error`, `warn`, `info`, `debug`; pick several to see them together |
+| Text | any text in the message, typed into the search box |
+
+Pick a time range: the last 15 or 30 minutes, 1, 6 or 24 hours, 7 days, or a **Custom** range. Choose **Load older
+lines** at the bottom to keep going back.
+
+<Callout title="Share what you see">
+  Filters and the time range are part of the page address. Copy the URL to send a teammate exactly the same view.
+</Callout>
+
+## Follow lines live
+
+Turn on **Live** to stream new lines as they arrive. The view keeps the newest 200 lines.
+
+- **Pause** stops the view from moving so you can read; **Resume** continues.
+- While live, the text filter applies to lines already in your browser.
+
+## See what happened around a line
+
+Open a line and choose **Show surrounding lines** to see the lines written just before and after it by the same
+source. This is the quickest way to read the context of an error.
+
+If a line carries a trace ID, **View trace** opens the request in [Performance](/docs/apm/overview).
+
+## Save a search
+
+Set your filters, then save them under a name such as `Payments errors` to reuse them in one click. Saved searches
+are kept in this browser only (up to 50) and aren't shared with your workspace.
+
+## Export lines
+
+Use the export menu to download the lines you have loaded as:
+
+- **CSV**, for spreadsheets,
+- **JSON**,
+- **Plain text** (`.log`).
+
+## How lines are prepared
+
+Before a line is stored, Infra24:
+
+- joins multi-line entries such as stack traces into one line,
+- masks common secrets such as passwords, tokens, API keys, cookies and private keys,
+- sets the level (error, warn, info or debug) from the line or, for journald, from its priority.
