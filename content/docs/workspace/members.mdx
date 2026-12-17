@@ -1,0 +1,175 @@
+---
+title: Members and permissions
+description: Invite people to your workspace, choose what each role can change and which servers each person sees, and review changes in the audit log.
+status: unreleased
+requires:
+  backend: true
+  console: true
+features: [members, permissions, server-access, audit-log]
+---
+
+Everyone who signs in to your workspace is a **member** with one of three roles. The role decides what they can
+change; **server access** decides which servers they see. Both are set per person on the **Members** page.
+
+## Roles and permissions
+
+| Role | Can |
+| --- | --- |
+| **Owner** | Everything, always. A workspace has exactly one owner, the person who created it until they hand it over. |
+| **Member** | View everything, and do what the **Permissions** page allows members. By default: respond to alerts. |
+| **Read only** | View everything, and do what the **Permissions** page allows read-only people. By default: nothing. |
+
+Everyone can view servers, logs, metrics, traces, alerts and shared dashboards, and make their own private dashboards.
+
+### Choose what each role can change
+
+The owner opens **Settings** → **Permissions** and turns each permission on or off for **Member** and **Read only**,
+then chooses **Save changes**. Changes apply to everyone with that role. **Use defaults** goes back to the starting
+settings.
+
+<Screenshot
+  file="workspace/permissions.png"
+  alt="Settings, Permissions: eight permissions with switches for Member and Read only; the Owner column is always on and locked"
+/>
+
+| Permission | Lets people |
+| --- | --- |
+| **Manage servers** | Add, edit, enable and delete servers and their log sources and service checks, turn traces on and off, and mute alerts |
+| **Manage agents** | Create agent tokens to connect a server, and revoke agents |
+| **Edit alert rules** | Change built-in and custom rules, their timing and per-server thresholds |
+| **Edit contact points** | Add and change where alerts are sent (Slack, webhooks, email lists) |
+| **Respond to alerts** | Acknowledge alerts, and add or end silences |
+| **Share dashboards** | Share dashboards with the workspace, set the workspace home and remove shared dashboards |
+| **Manage members** | Invite, edit, block and remove people with their own role or a lower one |
+| **Edit workspace** | Change the workspace name, website, phone and logo |
+
+Only the owner can change the **Permissions** page and hand over ownership.
+
+## Invite someone
+
+You need the **Manage members** permission.
+
+<Steps>
+
+<Step>
+
+### Send the invite
+
+Open **Members** and choose **Invite member**. Enter their **Name** and **Email**, choose **Member** or **Read only**,
+and choose **Send invite**. The email can't be changed after the invite is sent.
+
+<Screenshot
+  file="workspace/invite.png"
+  alt="The Invite member dialog with name, email and a choice between Member and Read only"
+/>
+
+</Step>
+
+<Step>
+
+### They set a password
+
+They get an email titled **Set your Infra24 account password** with a link to set a password and sign in. The link
+works for 7 days. Until they sign in, they're listed as **Invited**; then **Active**.
+
+</Step>
+
+</Steps>
+
+Someone with **Manage members** who isn't the owner can only invite people with their own role or a lower one, and
+gives them their own server access or less.
+
+<Screenshot
+  file="workspace/members.png"
+  alt="The Members table with three people, their role, which servers they can see, status and when they joined"
+/>
+
+### If the invite didn't arrive
+
+Open the **…** menu on their row and choose **Resend invite** to send a new email. To withdraw an invite, delete the person; see
+[Block or delete someone](#block-or-delete-someone).
+
+## Change someone's role
+
+Open the **…** menu on their row and choose **Edit name and role**. You can switch between **Member** and **Read
+only**. You can't change your own role; ask the owner.
+
+## Server access
+
+By default a person sees every server, including ones added later. To limit them, open the **…** menu on their row
+and choose **Server access**, then **Only the servers I choose**, pick the servers, and choose **Save access**.
+
+<Screenshot
+  file="workspace/server-access.png"
+  alt="The Server access dialog for a person, with Only the servers I choose selected and one server ticked"
+/>
+
+The **Servers** column then shows **1 server**, **N servers** or **No servers**. Servers they can't see stay out of
+their server lists, logs, metrics, traces, dashboards, alerts and notifications, and out of their audit log. Opening
+such a server directly says it couldn't be found.
+
+- The owner always sees every server.
+- People they invite get the same limit.
+- They can only give others access to servers they can see themselves.
+- Contact points send alerts from every server, so only people who can see all servers can add or change them.
+
+Server access applies to what people see in the console. Servers keep sending data, and alerts keep being checked,
+whoever can see them.
+
+## Block or delete someone
+
+From the **…** menu on their row:
+
+- **Block member:** they lose access immediately and can't sign in until you choose **Unblock member**. Their account
+  stays.
+- **Delete member:** permanently removes their account. This can't be undone; to give them access again, invite them
+  again.
+
+Nobody can delete their own account.
+
+## Hand over ownership
+
+The owner can make another person the owner. They must be an **Active** member who has signed in.
+
+1. Open the **…** menu on their row and choose **Make owner**.
+2. Choose **Your role afterwards**: **Member** or **Read only**.
+3. Enter **Your password** and choose **Make owner**.
+
+The new owner gets every right you had, and only they can hand it back.
+
+## Audit log
+
+**Audit log** in the sidebar shows who changed what, newest first, grouped by day. Everyone in the workspace can open
+it; people with limited server access see only entries about their servers.
+
+<Screenshot
+  file="workspace/audit-log.png"
+  alt="The Audit log listing today's changes, such as a silence added, an alert acknowledged, server access changed and a contact point added"
+/>
+
+It records changes to servers, log sources, agents and agent tokens, alert rules, silences and acknowledgements,
+contact points (including who viewed a webhook signing secret), dashboards, workspace details, permissions, server
+access, roles and ownership. Changes made by an agent, such as registering, are marked as made by an agent. Choose
+**Load more** for older entries.
+
+Invites, blocks and deletions of people aren't listed in the audit log.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| **You don't have access** and *Ask a workspace owner to change your role.* | The page needs a permission your role doesn't have, such as **Manage members** for **Members**. |
+| *Your role can't … Ask the workspace owner.* next to a setting | Your role doesn't have the permission for it. The owner can change it under **Settings** → **Permissions**. |
+| *Contact points receive alerts from every server, so only members with access to all servers can manage them.* | Your server access is limited. Ask someone with **Manage members** to give you **All servers**, or ask them to make the change. |
+| *You can only invite people with your role or a lower one.* | Only the owner can invite someone with a higher role than yours. |
+| *Ask the workspace owner to change your own account.* | Nobody can change their own role or access; ask the owner. |
+| *An account with this email address already exists.* | That address already has an account. |
+| A server you expect is missing | Your server access may be limited. Ask someone with **Manage members** to check **Server access**. |
+| The invite link doesn't work | It expired after 7 days or was already used. Ask for a new invite with **Resend invite**. |
+| *Only an active member who has signed in can become the owner.* | They must accept the invite and sign in first. |
+
+## Related
+
+- [Alerts overview](/docs/alerts/overview#who-can-do-what)
+- [Notifications](/docs/alerts/notifications)
+- [Dashboards](/docs/metrics/dashboards)

@@ -32,6 +32,11 @@ copy from the console.
 In the console, open **Servers**, choose the server and open its **Agent** tab. Choose **New agent token**, then
 **Copy command**. The command contains your workspace address and a one-time token:
 
+<Screenshot
+  file="agent/agent-token.png"
+  alt="A server's Agent tab with status Not connected and the install command with a hidden token, Waiting for the agent to connect and Expires in 24h"
+/>
+
 ```bash title="On your server"
 curl -sSL https://acme.infra24.io/api/agent/install.sh | sudo \
   LOGDECK_API_BASE="https://acme.infra24.io" \
@@ -72,6 +77,11 @@ logdeck-agent: running
 
 In the console, the **Agent** tab changes from **Waiting for the agent to connect…** to **Connected**, usually
 within a few seconds. The server's status shows **Online**, and **Version** shows the agent version.
+
+<Screenshot
+  file="agent/agent-connected.png"
+  alt="The Agent tab after connecting: status Online, the last heartbeat 17 seconds ago and version 0.9.0"
+/>
 
 On the server, the agent's log shows it registering. Each line starts with a timestamp:
 

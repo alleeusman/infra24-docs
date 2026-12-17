@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Activity, Bell, BookOpen, Gauge, Rocket, ScrollText, Server, Terminal } from 'lucide-react';
+import { Activity, Bell, BookOpen, Gauge, Rocket, ScrollText, Server, Terminal, Users } from 'lucide-react';
 
 /**
  * Landing page content. Each link points at a docs path; links whose page isn't in the current build are dropped,
@@ -34,7 +34,10 @@ export const areas: LandingArea[] = [
     title: 'Agent',
     description: 'Install, configure and update the agent on your servers.',
     icon: Server,
-    links: [{ title: 'Install the agent', href: '/docs/agent/install' }],
+    links: [
+      { title: 'Install the agent', href: '/docs/agent/install' },
+      { title: 'Troubleshoot the agent', href: '/docs/agent/troubleshoot' },
+    ],
   },
   {
     title: 'Logs',
@@ -46,18 +49,30 @@ export const areas: LandingArea[] = [
     title: 'Metrics and dashboards',
     description: 'Host metrics, service checks and dashboards.',
     icon: Gauge,
-    links: [],
+    links: [
+      { title: 'Host metrics', href: '/docs/metrics/host-metrics' },
+      { title: 'Dashboards', href: '/docs/metrics/dashboards' },
+    ],
   },
   {
     title: 'Application performance',
     description: 'Trace requests with OpenTelemetry and find slow endpoints.',
     icon: Activity,
-    links: [{ title: 'APM overview', href: '/docs/apm/overview' }],
+    links: [{ title: 'Set up APM with Node.js', href: '/docs/apm/nodejs' }],
   },
   {
     title: 'Alerts',
     description: 'Built-in and custom alert rules, notifications and silences.',
     icon: Bell,
-    links: [],
+    links: [
+      { title: 'Alerts overview', href: '/docs/alerts/overview' },
+      { title: 'Notifications', href: '/docs/alerts/notifications' },
+    ],
+  },
+  {
+    title: 'Workspace',
+    description: 'Invite people, choose what each role can change and which servers they see.',
+    icon: Users,
+    links: [{ title: 'Members and permissions', href: '/docs/workspace/members' }],
   },
 ];

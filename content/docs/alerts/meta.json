@@ -1,0 +1,5 @@
+{
+  "title": "Alerts",
+  "defaultOpen": true,
+  "pages": ["overview", "notifications"]
+}

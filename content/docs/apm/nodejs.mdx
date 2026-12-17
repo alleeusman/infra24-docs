@@ -1,0 +1,377 @@
+---
+title: Set up APM with Node.js
+description: Send OpenTelemetry traces from a Node.js application to the Infra24 agent, then find slow and failing requests under Performance.
+status: unreleased
+requires:
+  backend: true
+  console: true
+  agent: '0.8.0'
+features: [apm]
+---
+
+Application performance monitoring (APM) shows how long requests take, where the time goes and which ones fail.
+Your application sends [OpenTelemetry](https://opentelemetry.io/) traces to the Infra24 agent on the same server, and
+the console shows them under **Performance**. A trace is one request; each **step** in it (a database query, a call
+to another service, your own code) is a span.
+
+## How it works
+
+```mermaid
+flowchart LR
+  app["Your Node.js app<br/>OpenTelemetry"] -- "OTLP over HTTP<br/>127.0.0.1:4318" --> agent["Infra24 agent"]
+  agent -- "HTTPS" --> ws["Your workspace"]
+  ws --> perf["Performance:<br/>Overview, Endpoints,<br/>Operations, Traces"]
+  ws --> logs["Logs<br/>(lines linked to traces)"]
+```
+
+- The agent listens on `127.0.0.1:4318` only while traces are on for the server. Nothing outside the server can
+  reach it.
+- The agent forwards traces as they arrive and doesn't change them. If it can't reach Infra24 for a while, it keeps
+  them on disk, up to 128 MB, and sends them in order when the connection is back.
+- Log lines that carry a trace ID link to their trace, and a trace shows its log lines.
+
+<Callout type="info" title="Verified with Node.js">
+  This setup is tested end to end with Node.js. The console also mentions other languages; Infra24 hasn't verified
+  them yet, so this guide covers Node.js only.
+</Callout>
+
+<Prerequisites>
+  - The server runs agent 0.8.0 or later. The server's **Agent** tab shows **Update available** if it doesn't. See
+    [Manage the agent](/docs/agent/manage#update-the-agent).
+  - Your role lets you manage servers. See [Members and permissions](/docs/workspace/members#roles-and-permissions).
+  - A Node.js application on that server, running Node.js 22.15 or later.
+</Prerequisites>
+
+## Set up tracing
+
+<Steps>
+
+<Step>
+
+### Turn on traces for the server
+
+Open **Servers**, choose the server, open the **Sources** tab and turn on **Receive traces** in the **Traces** card.
+The console confirms with **Traces on. The agent opens its port within a minute.** The badge changes from
+**Starting** to **Receiving** when the agent is listening.
+
+<Screenshot
+  file="apm/traces-card.png"
+  alt="The Traces card on a server's Sources tab with Receive traces on, a Receiving badge, and the Node.js setup steps"
+  caption="The Traces card shows the setup steps while traces are on."
+/>
+
+</Step>
+
+<Step>
+
+### Add OpenTelemetry to the app
+
+In the application's folder:
+
+```package-install
+@opentelemetry/api @opentelemetry/auto-instrumentations-node
+```
+
+</Step>
+
+<Step>
+
+### Point the app at the agent
+
+Add these variables to the application's environment. Replace `your-app` with a name for the service; it is the
+name you filter by in Performance.
+
+<Tabs items={['systemd', 'Docker Compose', '.env file']}>
+<Tab value="systemd">
+
+```ini title="/etc/systemd/system/your-app.service"
+[Service]
+Environment=NODE_OPTIONS=--require=@opentelemetry/auto-instrumentations-node/register
+Environment=OTEL_SERVICE_NAME=your-app
+Environment=OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+Environment=OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+Environment=OTEL_METRICS_EXPORTER=none
+Environment=OTEL_LOGS_EXPORTER=none
+Environment=OTEL_NODE_RESOURCE_DETECTORS=env,host,os,process
+```
+
+Then reload systemd and restart the app:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart your-app
+```
+
+</Tab>
+<Tab value="Docker Compose">
+
+```bash title="tracing.env"
+NODE_OPTIONS=--require=@opentelemetry/auto-instrumentations-node/register
+OTEL_SERVICE_NAME=your-app
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+OTEL_METRICS_EXPORTER=none
+OTEL_LOGS_EXPORTER=none
+OTEL_NODE_RESOURCE_DETECTORS=env,host,os,process
+```
+
+Reference the file with `env_file: tracing.env` in the service, and read [Apps in containers](#apps-in-containers)
+first: the container must be able to reach the server's `127.0.0.1`.
+
+</Tab>
+<Tab value=".env file">
+
+```bash title=".env"
+NODE_OPTIONS=--require=@opentelemetry/auto-instrumentations-node/register
+OTEL_SERVICE_NAME=your-app
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+OTEL_METRICS_EXPORTER=none
+OTEL_LOGS_EXPORTER=none
+OTEL_NODE_RESOURCE_DETECTORS=env,host,os,process
+```
+
+Use this when the app's start script or process manager loads a `.env` file. The variables must be set before
+Node.js starts: `NODE_OPTIONS` loads the tracing hook.
+
+</Tab>
+</Tabs>
+
+No code changes are needed: incoming HTTP and Express requests, PostgreSQL, MySQL and Redis calls, outbound requests
+and log lines are traced on their own.
+
+</Step>
+
+<Step>
+
+### Check it in Performance
+
+Restart the application and send it a few requests. Open **Performance**: new requests show within about a minute
+on **Overview** and **Endpoints**, and each request is listed under **Traces**.
+
+<Screenshot
+  file="apm/overview.png"
+  alt="Performance Overview with tiles for requests, error rate, p95 and p99 latency, and charts of requests and error rate per minute"
+/>
+
+If nothing shows after a few minutes, see [Troubleshooting](#troubleshooting).
+
+</Step>
+
+</Steps>
+
+## Link logs to traces
+
+When your logger writes the trace ID into each line, Infra24 links the line to its trace: **View trace** in Logs, and
+a **Logs** tab on the trace. Two things are needed:
+
+1. The logger writes the trace ID. With the setup above, the OpenTelemetry instrumentation adds `trace_id` and
+   `span_id` to every line that [pino](https://getpino.io/) writes during a request.
+2. The app's log file or output is a [log source](/docs/logs/collect) of the same server.
+
+pino writes levels as numbers (`30`, `50`) by default, which Infra24 doesn't recognise as levels. Write level names
+instead, so that error lines show as errors and **Errors only** alert rules match them:
+
+```js title="logger.js"
+const pino = require('pino');
+
+const logger = pino({
+  formatters: {
+    level: (label) => ({ level: label }),
+  },
+});
+```
+
+A line then looks like this, and Infra24 reads its level and trace ID:
+
+```json
+{"level":"error","time":1797497604033,"trace_id":"2f750316bca1ce2c332308a3e78b087c","span_id":"e64ecb8c8853fbcc","msg":"checkout failed"}
+```
+
+Other ways a line can carry a trace ID are listed in [Log processing](/docs/logs/processing#trace-ids-are-linked).
+
+## Read the Performance pages
+
+**Performance** has four tabs. Every tab has the same filters: **Time range**, **Server**, **Environment** and
+**Service**. The time range defaults to the last hour; choose a preset from 15 minutes to 7 days, or **Custom**.
+
+### Overview
+
+Four tiles: **Requests (all services)**, **Error rate**, **Latency p95** and **Latency p99**, each compared with the
+previous period of the same length when there is enough history. Below them, charts of requests per minute, error rate
+and latency, and the slowest endpoints and operations.
+
+### Endpoints
+
+One row per route your apps serve, such as `POST /checkout`, with requests, failed requests, error rate and p50, p95
+and p99 latency. Open a row for its latency over time and links to **All requests**, **Failed requests** and the
+slowest 5%.
+
+<Screenshot
+  file="apm/endpoints.png"
+  alt="Performance Endpoints table with request counts, failures, error rate and p50, p95 and p99 latency per endpoint"
+/>
+
+### Operations
+
+The calls your apps make: database queries, outbound HTTP requests, DNS lookups. Filter by type with the chips above
+the table, or tick **Failing only**. Open a row to see the requests that made the call.
+
+<Screenshot
+  file="apm/operations.png"
+  alt="Performance Operations table listing database queries, an outbound GET call and a DNS lookup with their latency"
+/>
+
+<Callout type="info">
+  The type chips depend on the attributes your instrumentation sends. With recent versions of the Node.js
+  instrumentation, PostgreSQL queries can be listed under **Other** rather than **Database**. Their names, such as
+  `pg.query:SELECT orders`, and timings are still shown.
+</Callout>
+
+### Traces
+
+Individual requests, newest first, with their endpoint, status, duration and server. Filter by **Endpoint**,
+**Duration** (for example **≥ 500 ms**) and **Status** (**Errors** or **Without errors**). New requests take up to a
+minute to appear.
+
+<Screenshot
+  file="apm/traces.png"
+  alt="Performance Traces list showing recent requests with start time, endpoint, HTTP status, duration bar and server"
+/>
+
+### A single trace
+
+Open a trace to see its status, duration, the services it touched, and where it failed or spent the most time. The
+**Steps** tab is a waterfall of every step: **Next error**, **Most time spent** and **Critical path** jump to the
+steps that matter, and **Zoom to step** narrows the timeline.
+
+<Screenshot
+  file="apm/trace-waterfall.png"
+  alt="A failed POST /checkout trace: summary, where it failed, and a waterfall of steps across two services, orders-api and a price service it calls"
+/>
+
+Choose a step to see its details: duration, its **own time** (time not spent in child steps), and its attributes
+grouped by HTTP, Database, Network and more. **Copy all attributes as JSON** copies them for a bug report.
+
+<Screenshot
+  file="apm/span-details.png"
+  alt="Step details for a failed GET /price call in the downstream price service, with duration, own time and HTTP attributes"
+/>
+
+The **Logs** tab shows the log lines written during the trace, for the whole trace or the selected step; **Open in
+Logs** opens them in Explore. The **Server** tab shows the services and hosts involved, with CPU and memory around
+the time of the request.
+
+<Screenshot
+  file="apm/trace-logs.png"
+  alt="The Logs tab of a trace listing the error line the app wrote during the request, with an Open in Logs link"
+/>
+
+In Logs, a bar shows that only the trace's lines are listed, with **View trace** to go back and **Remove trace
+filter**.
+
+<Screenshot
+  file="apm/logs-trace-filter.png"
+  alt="Logs Explore filtered to one trace, with the bar Only lines of trace, View trace and Remove trace filter"
+/>
+
+## How figures are calculated
+
+- **Requests** counts the requests your apps served: incoming requests, not the calls they made. A request that
+  passes through two of your services counts once in each.
+- **Error rate** is the share of requests marked as failed: a 5xx response or an unhandled error.
+- **p50, p95 and p99** are read from latency buckets (5, 10, 25, 50, 100, 250 and 500 ms, then 1, 2.5, 5, 10, 30 and
+  60 s), so each is accurate to the bucket it falls in. A request slower than 60 seconds shows as **≥ 60 s**.
+- **Sampling** applies before counting: if you keep only part of your traces (see below), the counts cover the kept
+  requests, and times and error rates stay representative.
+- **Late data:** traces the agent kept on disk while Infra24 was unreachable count in the minute they arrive, not the
+  minute they ran. Steps that started more than 24 hours before they arrive are dropped.
+
+## Good to know
+
+### Keep a share of requests
+
+By default every request is kept. To keep 10%, add:
+
+```bash
+OTEL_TRACES_SAMPLER=parentbased_traceidratio
+OTEL_TRACES_SAMPLER_ARG=0.1
+```
+
+A trace is kept or dropped whole, across every service it touches.
+
+### Add your own steps
+
+Wrap work you want to see as its own step:
+
+```js title="checkout.js"
+const { trace } = require('@opentelemetry/api');
+const tracer = trace.getTracer('your-app');
+
+const total = await tracer.startActiveSpan('price order', async (span) => {
+  try {
+    const result = await priceOrder(items);
+    span.setAttribute('order.total', result);
+    return result;
+  } finally {
+    span.end();
+  }
+});
+```
+
+The step shows in the waterfall under the request that ran it, with any calls it makes nested inside it.
+
+### If the app doesn't stop
+
+The tracing hook catches `SIGTERM` to send its last traces, which stops Node.js from exiting on its own. If
+`systemctl stop` or `docker stop` hangs, exit yourself:
+
+```js
+process.once('SIGTERM', () => setTimeout(() => process.exit(0), 1000));
+```
+
+### Apps in containers
+
+The agent listens on the server's own `127.0.0.1`. Inside a container on its own network, `127.0.0.1` is the
+container itself, so the app can't reach the agent. On Linux, run the container with host networking
+(`network_mode: host` in Docker Compose) so that `127.0.0.1` is the server.
+
+### What Infra24 keeps
+
+Infra24 removes some data from traces before storing them: request and response headers other than content type,
+content length, user agent and accept; query strings in URLs; and literal values in SQL statements, which become
+`?`. Everything else your instrumentation records is kept, so avoid putting secrets or personal data in span names or
+attributes.
+
+## Limits
+
+- **Protocol:** OTLP over HTTP with protobuf only, on the path `/v1/traces`. Exporters set to JSON or gRPC are
+  refused; JSON gets `415`.
+- **Request size:** 4 MB per export request. Larger requests get `413`.
+- **Agent queue:** when 128 MB of traces are waiting to be sent, the agent answers `503` with `Retry-After: 30` until
+  there is room.
+- **Per export:** up to 10,000 steps, and up to 128 attributes, events and links per step.
+- **How far back:** you can look at traces from up to the last 7 days and at Performance figures from up to the last
+  30 days; a longer time range asks you to pick a shorter one. See
+  [Limits and data retention](/docs/reference/limits).
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| The **Traces** card says the agent needs 0.8.0 or later | Update the agent from the **Agent** tab. See [Manage the agent](/docs/agent/manage#update-the-agent). |
+| The badge stays **Starting** | The agent hasn't confirmed yet. Wait a minute; if it stays, check that the agent is **Online**. |
+| The badge shows **Port blocked** | Another program, often an OpenTelemetry Collector, is using port 4318. Stop it; the agent retries every 30 seconds. See [Troubleshoot the agent](/docs/agent/troubleshoot#traces-are-missing). |
+| Performance says **Traces are off** | Turn on **Receive traces** for the server, or pick a server or environment where traces are on. |
+| Performance shows **No requests in this range** | Check that the app restarted with the variables set, that `OTEL_EXPORTER_OTLP_PROTOCOL` is `http/protobuf`, and that the app received requests in the range. |
+| **Trace not found** | The trace may be older than 7 days, or still arriving: new requests take up to a minute. |
+| A trace's **Logs** tab is empty | The logger doesn't write the trace ID, or the log file isn't a log source of the server. See [Link logs to traces](#link-logs-to-traces). |
+| Error lines from pino show no level | pino writes numeric levels. Write level names; see [Link logs to traces](#link-logs-to-traces). |
+| `systemctl stop` or `docker stop` hangs | See [If the app doesn't stop](#if-the-app-doesnt-stop). |
+
+## Related
+
+- [Collect logs](/docs/logs/collect)
+- [Explore logs](/docs/logs/explore)
+- [Requirements](/docs/reference/requirements#application-tracing)
+- [Agent configuration](/docs/agent/configuration#traces)

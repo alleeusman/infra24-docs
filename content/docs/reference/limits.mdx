@@ -1,0 +1,90 @@
+---
+title: Limits and data retention
+description: How long Infra24 keeps logs, metrics and traces, and the limits on what you send, search and configure.
+status: unreleased
+requires:
+  backend: true
+  console: true
+features: [limits, retention]
+---
+
+<Callout type="warn" title="Values may change">
+  The values on this page are the current defaults. They can change as Infra24 develops; this page is updated when
+  they do.
+</Callout>
+
+## How long data is kept
+
+| Data | Kept for |
+| --- | --- |
+| Logs | 30 days |
+| Host and service metrics | 30 days |
+| Traces | 7 days |
+| Performance figures (requests, errors, latency) | 30 days |
+
+Data older than this is removed automatically and can't be recovered. To keep log lines longer, [export
+them](/docs/logs/explore#export-lines) before they expire.
+
+## Sending data
+
+The agent stays within these limits on its own. They matter if you send data in another way, or for unusually large
+entries.
+
+| What | Limit |
+| --- | --- |
+| A single log entry | 60,000 characters; longer entries are cut. See [Very long entries are cut](/docs/logs/processing#very-long-entries-are-cut). |
+| Trace data per export from your application | 4 MB, up to 10,000 steps |
+| Attributes, events and links per step | 128 each; any more are left out |
+| Length of one attribute value | 4,096 characters; longer values are cut |
+| Age of a step when it arrives | Up to 24 hours old; older steps are dropped |
+| Length of a step | Up to 24 hours |
+
+### On the server
+
+When your workspace can't be reached, the agent keeps data on disk and sends it later, up to about 256 MiB of logs,
+256 MiB of metrics and 128 MiB of traces. See [Disk](/docs/reference/requirements#disk).
+
+## Searching and viewing
+
+| Where | Limit |
+| --- | --- |
+| **Logs**: time range of one search | 30 days |
+| **Logs**: lines per load | 100 at a time; choose **Load older lines** for more |
+| **Logs**: lines around a line (context) | 200 |
+| **Logs**: Live view | The last 200 lines |
+| **Logs**: saved searches | 50 per browser |
+| Dashboards: time range | Up to 7 days |
+| Metric charts: lines on one chart | 50; a chart with more shows the first 50 |
+| **Performance**: time range | 30 days |
+| **Performance** → **Traces**: time range | 7 days |
+| **Performance** → **Traces**: traces per page | 50 |
+
+### When the workspace is busy
+
+A workspace runs a few searches at the same time, and each person a few of their own. When more are running, a search
+waits briefly; if it still can't start, you see:
+
+> Too many … queries are running for this workspace right now. Try again in a few seconds, or narrow the time range.
+
+Wait a few seconds and try again. Shorter time ranges and more filters finish faster.
+
+## Configuration
+
+| What | Limit |
+| --- | --- |
+| Log paths in one log source | 50 |
+| Panels on a dashboard | 48, up to 6 side by side |
+| Dashboard versions kept | The last 30 |
+| Contact points | 20 per workspace |
+| Email addresses in one contact point | 20 |
+| Your own alert rules | 100 per workspace |
+| Silences | 200 active or scheduled at once |
+| Workspace logo | 5 MB |
+
+There's no fixed limit on the number of members, servers, log sources or dashboards.
+
+## Related
+
+- [Requirements](/docs/reference/requirements)
+- [How logs are processed](/docs/logs/processing)
+- [Set up APM with Node.js](/docs/apm/nodejs#limits)

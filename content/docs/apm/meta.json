@@ -1,1 +1,5 @@
-{ "title": "Application performance", "defaultOpen": true, "pages": ["overview"] }
+{
+  "title": "Application performance",
+  "defaultOpen": true,
+  "pages": ["nodejs"]
+}

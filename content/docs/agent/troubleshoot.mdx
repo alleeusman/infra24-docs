@@ -1,0 +1,163 @@
+---
+title: Troubleshoot the agent
+description: Find out why a server is offline or data is missing, step by step, and fix it without losing data.
+status: unreleased
+requires:
+  backend: true
+  console: true
+  agent: '0.8.0'
+features: [agent, troubleshooting]
+---
+
+Start with what you see in the console, then check the server. Each section lists what to check, what you should see,
+and how to fix it.
+
+<Callout title="Before you change anything">
+  Most problems are fixed by restarting the agent, which keeps its credentials and buffered data. Don't delete the
+  agent's data directory or uninstall the agent to fix a problem: that removes its credentials and anything still
+  waiting to be sent, and you then need a new token to [register it again](/docs/agent/manage#register-an-agent-again).
+</Callout>
+
+## First checks
+
+Run these on the server. They're the same commands as in [Check the agent on the server](/docs/agent/manage#check-the-agent-on-the-server).
+
+<Tabs items={['Linux', 'macOS']}>
+<Tab value="Linux">
+
+```bash
+systemctl status logdeck-agent                       # expect: active (running)
+sudo journalctl -u logdeck-agent -n 50 --no-pager    # the agent's last 50 log lines
+logdeck-agent version
+```
+
+</Tab>
+<Tab value="macOS">
+
+```bash
+sudo launchctl print system/io.logdeck.agent | grep state   # expect: state = running
+sudo tail -n 50 /var/log/logdeck-agent.log                  # the agent's last 50 log lines
+logdeck-agent version
+```
+
+</Tab>
+</Tabs>
+
+When the agent starts, its log shows `starting version=…`, then `loaded credentials agentId=…` (or `registered …` the
+first time) and `vector config applied …`. Lines with `failed` point to the problem; the sections below explain the
+common ones.
+
+## The agent doesn't connect
+
+The server's **Agent** tab stays on **Waiting for the agent to connect…**, or the status is **Not connected**.
+
+1. Check that the agent is running (see [First checks](#first-checks)). If it isn't, start it:
+   `sudo systemctl start logdeck-agent` on Linux.
+2. Read its log for the first error.
+
+| In the agent's log | Cause and fix |
+| --- | --- |
+| `401 Unauthorized` while registering | The token was already used or has expired. Choose **New agent token** on the **Agent** tab and run the new install command. |
+| A DNS, connection or TLS error naming your workspace address | The server can't reach your workspace over HTTPS (port 443). Check its DNS, firewall and proxy. See [Network](/docs/reference/requirements#network) and [Use a proxy](/docs/agent/configuration#use-a-proxy). |
+| `LOGDECK_API_BASE is required` | The agent was started without its settings. Start it through the service, not by hand. |
+| `no credentials in data dir` | `LOGDECK_DATA_DIR` points at a directory without the agent's credentials. See [Moving the data directory](/docs/agent/configuration#files). |
+
+If the installer itself failed, see [If the installation fails](/docs/agent/install#if-the-installation-fails).
+
+## The server is offline
+
+The status shows **Stale** (no report for 2 minutes) or **Offline** (no report for 3 minutes).
+
+1. Check that the agent is running, and start it if it isn't.
+2. Look in its log for `heartbeat failed: …`.
+
+| In the agent's log | Cause and fix |
+| --- | --- |
+| `heartbeat failed: … 401 Unauthorized` every minute | The agent was revoked, or another machine registered with this server's token and replaced it. [Register it again](/docs/agent/manage#register-an-agent-again) if this machine should report for the server; otherwise [uninstall it](/docs/agent/manage#uninstall-the-agent). |
+| `heartbeat failed:` with a network error | The server can't reach your workspace. Check its network, DNS and proxy. The agent keeps data on disk meanwhile and sends it when the connection is back, up to the [buffer sizes](/docs/reference/requirements#disk). |
+| No `heartbeat failed` lines, but the status is **Stale** now and then | Short network interruptions. If `LOGDECK_HEARTBEAT_INTERVAL` is set, keep it at 60 seconds or less. See [Timing](/docs/agent/configuration#timing). |
+
+The server shows **Revoked** when someone revoked its agent. It stays that way until an agent registers again.
+
+If the server was stopped on purpose, an **Agent offline** alert fires. [Silence it](/docs/alerts/overview#silence)
+during planned maintenance.
+
+## Logs are missing
+
+1. Open the server's **Sources** tab. Each source must show that it's collecting. A row with a reason, such as
+   `process_down`, explains why it can't; see [Collect logs: troubleshooting](/docs/logs/collect#troubleshooting).
+2. On the server, run `status` to see what the agent found for each source:
+
+   ```bash
+   sudo LOGDECK_ENV_FILE=/etc/logdeck-agent.env logdeck-agent status
+   ```
+
+   Each entry in `projects` should show `"collectable": true`. Under `vector`, `running` should be `true` and
+   `last_error` empty.
+3. Make the application write a line, then search for it in **Logs** within a minute. A source collects only lines
+   written after it was added.
+
+| What you see | Cause and fix |
+| --- | --- |
+| The source shows `process_down` | Nothing listens on the port you gave. Fix the port, or use **Files** for an application without a port. |
+| The source collects, but from the wrong place | Auto-detect picked another process on that port. [Set the collection yourself](/docs/logs/collect#set-the-collection-yourself) with the container, unit or log paths. |
+| `vector` shows a `last_error` | Vector couldn't apply the new configuration and keeps the previous one. Check the source the error names, such as a log path. |
+| The log repeats `vector exited: …; restarting` | Vector can't start. Read the error after `vector exited:`, then restart the agent. |
+| Lines appear at the wrong time | Lines are stored with the time the agent sends them. Check that the server's clock is synchronised. |
+| Search finds nothing | Widen the time range and check your filters. See [Explore logs: troubleshooting](/docs/logs/explore#troubleshooting). |
+
+## Metrics are missing
+
+| What you see | Cause and fix |
+| --- | --- |
+| **No data from this server yet** | The agent has never connected. See [The agent doesn't connect](#the-agent-doesnt-connect). |
+| Charts stop at some point | The agent stopped reporting. See [The server is offline](#the-server-is-offline). |
+| A service check shows **Down** | See [Host metrics: troubleshooting](/docs/metrics/host-metrics#troubleshooting). |
+| A dashboard panel shows **No data** | The servers send nothing for that metric in the range. See [Dashboards: troubleshooting](/docs/metrics/dashboards#troubleshooting). |
+
+## Traces are missing
+
+Check the **Traces** card on the server's **Settings** tab.
+
+| The card shows | Cause and fix |
+| --- | --- |
+| The agent needs 0.8.0 or later | [Update the agent](/docs/agent/manage#update-the-agent). |
+| **Off** | Turn on **Receive traces**. |
+| **Starting** for more than a minute | The agent hasn't confirmed yet. Check that the server is **Online**. |
+| **Port blocked** | Another program, often an OpenTelemetry Collector, is using port 4318. Stop it; the agent retries every 30 seconds. Or set `LOGDECK_OTLP_ADDR` to a free local port and point your applications at it. See [Traces settings](/docs/agent/configuration#traces). |
+| **Receiving**, but Performance is empty | The application isn't sending. Check its OpenTelemetry settings. See [Set up APM with Node.js](/docs/apm/nodejs#troubleshooting). |
+
+In the agent's log, `otlp receiver listening on 127.0.0.1:4318` means it's ready. `otlp receiver: … address already in
+use` means the port is taken. `otlp forward (retry in …)` means traces are waiting until your workspace can be
+reached; they're kept on disk meanwhile.
+
+## Alerts don't fire or nobody is notified
+
+- An alert you expected doesn't fire: see [Alerts: troubleshooting](/docs/alerts/overview#troubleshooting).
+- An alert fired but nobody was notified: see [Notifications: troubleshooting](/docs/alerts/notifications#troubleshooting).
+
+## You can't see or change something
+
+| What you see | Cause and fix |
+| --- | --- |
+| A server is missing from your lists | Your server access may be limited. See [Server access](/docs/workspace/members#server-access). |
+| *The requested server could not be found.* | The server was deleted, or you don't have access to it. |
+| **You don't have access** | Your role lacks the permission for that page. See [Roles and permissions](/docs/workspace/members#roles-and-permissions). |
+| *Your role can't … Ask the workspace owner.* | Your role lacks the permission for that setting. |
+
+## Restart, reinstall or remove
+
+From least to most disruptive:
+
+1. **Restart the agent.** Keeps credentials, settings and buffered data. See [Stop, start and restart](/docs/agent/manage#stop-start-and-restart).
+2. **Update the agent.** Keeps credentials and settings. See [Update the agent](/docs/agent/manage#update-the-agent).
+3. **Register again with a new token.** Replaces the server's current agent; the old credentials stop working. See
+   [Register an agent again](/docs/agent/manage#register-an-agent-again).
+4. **Uninstall.** Removes the agent from the machine, and with it any data not yet sent. Data already in your
+   workspace stays. See [Uninstall the agent](/docs/agent/manage#uninstall-the-agent).
+
+## Related
+
+- [Requirements](/docs/reference/requirements)
+- [Agent configuration](/docs/agent/configuration)
+- [Limits and data retention](/docs/reference/limits)

@@ -1,0 +1,265 @@
+---
+title: Notifications
+description: Choose how you hear about alerts, and send them to email lists, Slack and signed webhooks with contact points.
+status: unreleased
+requires:
+  backend: true
+  console: true
+features: [notifications]
+---
+
+When an alert fires, repeats or clears, Infra24 tells two kinds of recipient:
+
+- **People in the workspace**, through the bell in the console and by email. Each person chooses what reaches them.
+- **Contact points**: an email list, a Slack channel or a webhook that your team adds once for the whole workspace.
+
+Alerts found in the same check, once a minute, arrive together: one bell entry and one email per person, and one
+message per contact point.
+
+## Your own notifications
+
+Open **Settings** → **Profile** → **Alert notifications**. For each severity, turn the **Bell** and **Email** on or
+off, then choose **Save changes**.
+
+<Screenshot
+  file="alerts/profile-notifications.png"
+  alt="Alert notifications settings with Bell and Email switches for Critical, Warning and Info, and a Quiet hours switch"
+/>
+
+- By default everyone gets every severity in the bell. Only the workspace owner gets email by default, for critical
+  and warning alerts. Other people turn email on here.
+- **Quiet hours** holds back email for warning and info alerts between two times you choose, in your time zone.
+  Critical alerts still email, and the bell is unaffected.
+- You only hear about servers you can see. See [Server access](/docs/workspace/members#server-access).
+
+Member emails have an **Acknowledge** button that works without signing in. See
+[Acknowledge](/docs/alerts/overview#acknowledge).
+
+## Contact points
+
+A contact point gets every alert of the severities it's set for, on every server, plus alerts from rules that name it
+under **Also send to**. Open **Alerts** → **Contact points**.
+
+<Screenshot
+  file="alerts/contact-points.png"
+  alt="The Contact points tab listing a webhook named Incident bridge and an email list named On-call team, each with severities, delivery status, Test and an on/off switch"
+/>
+
+### Add a contact point
+
+<Steps>
+
+<Step>
+
+### Choose the type and destination
+
+Choose **Add contact point**, pick **Slack**, **Webhook** or **Email list**, and give it a **Name**.
+
+- **Email list:** up to 20 addresses, separated with commas.
+- **Slack:** an incoming webhook URL. In Slack, open **Apps** → **Incoming Webhooks** → **Add to a channel**, then copy
+  the URL. It starts with `https://hooks.slack.com/`.
+- **Webhook:** the URL of your endpoint. Infra24 only calls public addresses; see [Webhooks](#webhooks).
+
+<Screenshot
+  file="alerts/add-webhook.png"
+  alt="The Add contact point dialog with Webhook selected, a name, a URL and the Critical, Warning and Info severities"
+/>
+
+</Step>
+
+<Step>
+
+### Choose the severities
+
+Under **Sends**, choose which severities go to it. Critical and warning are selected by default. Choose **Add**.
+
+</Step>
+
+<Step>
+
+### Send a test
+
+Choose **Test** on the contact point. It sends a message titled **Test message from Infra24** with one sample info
+alert, and shows **Test sent to** and the name, or the error. Test messages aren't retried.
+
+</Step>
+
+</Steps>
+
+Each contact point shows when it last delivered: **Delivered** and the time, **Last delivery failed** and the error,
+or **Nothing sent yet**. Use the switch to pause it, and the **…** menu to edit or delete it. A workspace can have up
+to 20 contact points.
+
+### What each type receives
+
+| Type | Message |
+| --- | --- |
+| **Email list** | Subject `[Infra24]` and the alert title, or a summary such as `2 alerts firing, 1 resolved`. Test emails start with `[Infra24] [Test]`. These emails have no **Acknowledge** button. |
+| **Slack** | A header and one section per alert, up to 20, with a coloured circle for its severity or a check mark when resolved, and an **Open in Infra24** button. |
+| **Webhook** | A signed JSON `POST`. See [Webhooks](#webhooks). |
+
+Every type gets the same events: an alert fired, repeated, a reminder after acknowledging, still firing after a
+silence ended, and resolved.
+
+## Webhooks
+
+Infra24 sends each message as an HTTP `POST` with a JSON body:
+
+```http
+POST /infra24 HTTP/1.1
+Host: hooks.example.com
+Content-Type: application/json
+User-Agent: Infra24-Alerts/1
+X-LogDeck-Timestamp: 1797498167
+X-LogDeck-Signature: sha256=<hex digest>
+```
+
+The header names keep the product's earlier name; see [Legacy names](/docs/reference/legacy-names).
+
+### Payload
+
+```json title="Example: one check with an alert firing and another resolved"
+{
+  "version": 1,
+  "workspace": "acme",
+  "sentAt": "2026-12-17T09:02:47.912Z",
+  "title": "1 alert firing, 1 resolved",
+  "url": "https://acme.infra24.io/alerts",
+  "test": false,
+  "alerts": [
+    {
+      "id": "6b1d2c3e-0000-4000-8000-000000000001",
+      "rule": "disk_full",
+      "severity": "critical",
+      "kind": "resolved",
+      "status": "resolved",
+      "title": "Resolved: Disk almost full on worker-prod-1",
+      "detail": "Cleared after 17 min.",
+      "serverId": "6b1d2c3e-0000-4000-8000-000000000002",
+      "serverName": "worker-prod-1"
+    },
+    {
+      "id": "6b1d2c3e-0000-4000-8000-000000000003",
+      "rule": "error_spike",
+      "severity": "warning",
+      "kind": "firing",
+      "status": "firing",
+      "title": "Error spike on api-prod-1",
+      "detail": "19 errors in the last 5 minutes (usually about 4).",
+      "serverId": "6b1d2c3e-0000-4000-8000-000000000004",
+      "serverName": "api-prod-1"
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `version` | Payload version, `1`. New fields may be added; existing ones aren't renamed. |
+| `title` | The alert title, or a summary when the message holds several alerts. |
+| `url` | The workspace's **Alerts** page. |
+| `test` | `true` for messages sent with **Test**. |
+| `alerts[].rule` | The rule's key, such as `disk_full` or `agent_offline`. Your own rules start with `m_`. |
+| `alerts[].severity` | `critical`, `warning` or `info`. |
+| `alerts[].kind` | `firing`, `repeat`, `reminder`, `catchup` (still firing after a silence) or `resolved`. |
+| `alerts[].status` | `firing` or `resolved`. |
+| `alerts[].id` | The alert's ID; the same alert keeps its ID from firing to resolved. |
+
+### Check the signature
+
+Every request is signed with the contact point's secret, so your endpoint can refuse requests that didn't come from
+Infra24. To see the secret, open the contact point's **…** menu → **Signing secret** → **Show secret**. Viewing it is
+recorded in the [audit log](/docs/workspace/members#audit-log). The secret stays the same when you edit the contact
+point.
+
+To check a request:
+
+1. Take `X-LogDeck-Timestamp` (Unix time in seconds) and the raw request body, exactly as received.
+2. Compute HMAC-SHA256 of `<timestamp>.<raw body>` with the secret, as lowercase hex.
+3. Compare `sha256=<that hex>` with `X-LogDeck-Signature`, in constant time.
+4. Refuse timestamps more than 5 minutes from your clock, so a captured request can't be replayed.
+
+A Node.js endpoint that does this, with no dependencies:
+
+```js title="receiver.mjs"
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createServer } from 'node:http';
+
+const SECRET = process.env.INFRA24_WEBHOOK_SECRET; // from the contact point's "Signing secret"
+
+function isValid(rawBody, timestamp, signature) {
+  if (!timestamp || !signature) return false;
+  // Refuse anything older than 5 minutes so a captured request can't be replayed.
+  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
+  const expected = `sha256=${createHmac('sha256', SECRET).update(`${timestamp}.${rawBody}`).digest('hex')}`;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(signature);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+createServer((req, res) => {
+  let raw = '';
+  req.on('data', (chunk) => {
+    raw += chunk;
+  });
+  req.on('end', () => {
+    if (!isValid(raw, req.headers['x-logdeck-timestamp'], req.headers['x-logdeck-signature'])) {
+      res.writeHead(401).end();
+      return;
+    }
+    const event = JSON.parse(raw);
+    for (const alert of event.alerts) {
+      console.log(`${alert.kind} ${alert.severity} ${alert.title}`);
+    }
+    res.writeHead(204).end();
+  });
+}).listen(Number(process.env.PORT ?? 8080), process.env.HOST);
+```
+
+Run it with the secret in the environment, behind your HTTPS proxy:
+
+```bash
+INFRA24_WEBHOOK_SECRET='<signing secret>' PORT=8080 node receiver.mjs
+```
+
+<Callout type="warn" title="Keep the secret out of code">
+  Store the signing secret in your secret manager or environment, not in the source. If it leaks, delete the contact
+  point and add it again to get a new secret.
+</Callout>
+
+### Delivery
+
+- Your endpoint must answer with a `2xx` status within 10 seconds. Any other status, a timeout or a redirect counts
+  as a failure; redirects aren't followed.
+- A failed message is tried 3 times in all, waiting longer between tries. After the last failure the contact point
+  shows **Last delivery failed** with the status and the start of your endpoint's answer.
+- Infra24 only calls public addresses. A URL that points to a private or internal address is refused when you save
+  it and on every delivery.
+- Answer quickly and do slow work afterwards, so retries don't send the same message twice.
+
+## Who can change contact points
+
+Everyone in the workspace can see contact points; destinations are partly hidden. Adding, changing, testing and
+deleting them, and viewing the signing secret, need the **Edit contact points** permission and access to all
+servers, because a contact point receives alerts from every server. See
+[Members and permissions](/docs/workspace/members#roles-and-permissions).
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| You don't get alert emails | Check **Alert notifications** in your profile: email is off by default for everyone but the owner. Check **Quiet hours**, and that you can see the alert's server. |
+| Nobody was notified of an alert | It may be pending, silenced, muted, or acknowledged (repeats stop). Open the alert: its timeline lists who was notified and where it was delivered. |
+| *… is a private or internal address. Infra24 only calls public URLs.* | The webhook URL resolves to a private network. Use a public HTTPS endpoint. |
+| *A Slack webhook URL starts with https://hooks.slack.com/.* | Paste the incoming webhook URL from Slack, not a channel link. |
+| **Last delivery failed:** `HTTP 4xx` or `HTTP 5xx` | Your endpoint refused the request. Check its logs; the start of its answer is shown after the status. |
+| *No answer within 10 s.* | Your endpoint is slow or unreachable. Answer first, then process. |
+| Your endpoint rejects every signature | Use the raw body as received, before any JSON parsing, and the timestamp header as sent. Check that the server clock is correct. |
+| *Your role can't change contact points. Ask the workspace owner.* | Your role doesn't have **Edit contact points**, or you can't see all servers. |
+| An email list shows **Delivered** but nothing arrived | **Delivered** means the email was handed over for sending. Check spam folders and the addresses. |
+
+## Related
+
+- [Alerts overview](/docs/alerts/overview)
+- [Members and permissions](/docs/workspace/members)
+- [Legacy names](/docs/reference/legacy-names)

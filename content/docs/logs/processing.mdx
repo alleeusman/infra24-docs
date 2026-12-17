@@ -83,6 +83,9 @@ Other names count as the nearest level: `fatal`, `critical`, `panic` and `err` a
 
 Markers are looked for only near the start of a line, so a message such as `retrying, no error yet` isn't an error.
 
+A level field must hold a name. Numeric levels, such as the `30` and `50` that pino writes by default, aren't
+recognised. To write names with pino, see [Link logs to traces](/docs/apm/nodejs#link-logs-to-traces).
+
 ### Request fields are read
 
 When a line describes an HTTP request, Infra24 reads its method, path, status and duration. It understands:
@@ -98,7 +101,7 @@ the request charts on the Logs **Overview** and on dashboards, and show when you
 ### Trace IDs are linked
 
 A line that carries a trace ID, in a field such as `trace_id`, `traceId` or `trace.id`, or a W3C `traceparent`, gets
-a **View trace** link in Explore. See [APM overview](/docs/apm/overview).
+a **View trace** link in Explore. See [Set up APM with Node.js](/docs/apm/nodejs#link-logs-to-traces).
 
 ### Time
 

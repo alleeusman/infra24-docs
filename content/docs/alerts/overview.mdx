@@ -1,0 +1,214 @@
+---
+title: Alerts overview
+description: How Infra24 alerts work, the built-in rules and their defaults, custom rules, and how to acknowledge, silence and mute alerts.
+status: unreleased
+requires:
+  backend: true
+  console: true
+features: [alerts-builtin, alerts-custom, alerts-response]
+---
+
+Infra24 checks your servers against alert rules every minute. When a rule's condition is true, an alert fires and
+people are notified; it repeats until someone acknowledges it, and you hear again when it clears. Every workspace
+starts with seven built-in rules, all on, and you can add your own.
+
+Open **Alerts** in the sidebar. It has five tabs:
+
+| Tab | Shows |
+| --- | --- |
+| **Firing** | Alerts firing or pending now, with **Acknowledge** and **Silence** |
+| **Rules** | The built-in rules and your own metric and log rules |
+| **Silences** | Silences that are active, upcoming or ended |
+| **Contact points** | Where alerts go besides each person's bell and email. See [Notifications](/docs/alerts/notifications). |
+| **History** | Resolved alerts, newest first |
+
+<Screenshot
+  file="alerts/firing.png"
+  alt="The Firing tab listing four alerts with severity, server, start time and Acknowledge, Silence and Logs or Metrics links"
+/>
+
+## How an alert moves
+
+```mermaid
+stateDiagram-v2
+  [*] --> Pending: condition true
+  Pending --> Firing: still true after the wait
+  Pending --> [*]: clears during the wait
+  Firing --> Recovering: condition clears
+  Recovering --> Firing: true again
+  Recovering --> Resolved: stays clear
+  Firing --> Resolved: clears, no stay period
+```
+
+- **Pending:** the condition is true, and the rule waits before alerting. A pending alert that clears is dropped
+  without a record or a notification.
+- **Firing:** people and contact points are notified. Notifications repeat until someone acknowledges the alert.
+- **Recovering:** the condition has cleared, and the rule keeps the alert open for a while in case it comes back. The
+  alert shows **Recovering · resolves in** and the time left.
+- **Resolved:** the alert closes, everyone who was told it fired hears that it cleared, and it moves to **History**.
+
+Rules are checked once a minute. If a check is late, a banner says **Alerts haven't been checked since** and the time:
+nothing notifies until checks resume.
+
+## Built-in rules
+
+All seven are on by default. Change the numbers on the **Rules** tab, then choose **Save changes**.
+
+<Screenshot
+  file="alerts/rules.png"
+  alt="The Rules tab listing built-in rules such as Agent offline, Error spike and Server silent, each with a threshold, a switch and its timing and severity"
+/>
+
+| Rule | Fires when | Default | Allowed | Severity |
+| --- | --- | --- | --- | --- |
+| **Agent offline** | The agent hasn't checked in | 5 minutes without a heartbeat | 2–1440 | Critical |
+| **Error spike** | A server logs at least this many errors in 5 minutes, and at least 3 times its usual rate over the previous hour | 10 errors | 1–100,000 | Warning |
+| **Server silent** | The agent is online, but no log lines arrive | 15 minutes without a line | 5–1440 | Warning |
+| **High CPU** | CPU stays at or above the threshold for 10 minutes straight | 90% | 50–100 | Warning |
+| **High memory** | Memory stays at or above the threshold for 10 minutes straight | 90% | 50–100 | Warning |
+| **Disk almost full** | Any disk on the server is at or above the threshold | 90% used | 50–100 | Critical |
+| **Service down** | A checked PostgreSQL or Nginx stops answering | 2 minutes unreachable | 1–60 | Critical |
+
+- **Disk almost full** waits 5 minutes before alerting and stays alerting for 10 minutes after it clears. The other
+  rules alert at the first check that finds the problem and resolve as soon as it stops.
+- **Server silent** isn't raised while the agent is offline: **Agent offline** covers that.
+- **Service down** needs a service check on the server. See [Host metrics](/docs/metrics/host-metrics).
+- Missing data doesn't resolve a built-in alert. For example, a **High CPU** alert stays open while the server sends
+  no metrics.
+
+### Timing and severity
+
+Each rule has a **Timing & severity** panel. Choose **Change** to open it:
+
+| Field | What it does |
+| --- | --- |
+| **Wait before alerting** | Minutes the condition must stay true before the alert fires, 0–1440. Empty or 0: alerts at the first check. |
+| **Stay alerting for** | Minutes the alert stays open after the condition clears, 0–1440. |
+| **Clears below** | For **Error spike**, **High CPU**, **High memory** and **Disk almost full**: the value must drop below this to clear. Empty: the same as the threshold. |
+| **Severity** | **Critical**, **Warning** or **Info**. It decides who is notified; see [Notifications](/docs/alerts/notifications). |
+| **Repeat every** | Minutes between repeats until someone acknowledges, 0–10,080. Empty: 30 minutes for critical, 4 hours for warning, never for info. |
+| **Remind every** | Minutes between reminders after someone acknowledges, 0–10,080. 0: off. |
+
+The panel ends with a sentence that describes the result, for example *You get a critical alert at the first check
+that finds the problem. It repeats every 30 min until someone acknowledges it.*
+
+### Per-server thresholds
+
+A server's **Alerts** tab lists **Rules on this server**. Every rule uses the workspace threshold until you give the
+server its own, or turn the rule off for that server. **Server silent** and **Service down** can only be turned off
+per server, not given their own threshold.
+
+## Your own rules
+
+Choose **New rule** on the **Rules** tab and start from **Blank rule**, **Log pattern rule**, or a preset grouped
+under **Host**, **Services**, **Containers** and **Logs and HTTP**, such as **Container restarting** or
+**5xx responses**.
+
+<Screenshot
+  file="alerts/rule-editor.png"
+  alt="Editing a log pattern rule named Checkout failures: text checkout failed, errors only, total over 5 minutes at or above 5 lines, with a 6-hour preview"
+  caption="A log pattern rule. The preview shows how often it would have fired in the last 6 hours."
+/>
+
+- **Metric** is any metric in the catalog, or **Lines containing a text…** for a log pattern. For a log pattern, enter
+  the **Text to look for** (case doesn't matter; matched as plain text anywhere in the line) and a **Level**.
+- **One alert per** decides what gets its own alert, such as each disk, each service or each application.
+- **Alerts when** reads as a sentence: *the* average, lowest, highest, latest or total *value over* 1–60 minutes
+  *is* above, at or above, below, or at or below your limit.
+- The preview shows the last 6 hours and whether the rule **Would have fired**.
+- **If the data stops** (in **Timing & severity**) chooses **Treat as OK**, **Alert me** or **Keep the current
+  state**.
+- **Servers** limits the rule to some servers; **Different limit for one server** sets a per-server threshold.
+- **Also send to** adds contact points for this rule, on top of those set for its severity.
+
+A workspace can have up to 100 of these rules. Deleting one closes its open alerts quietly; its history stays.
+
+## Respond to an alert
+
+### Acknowledge
+
+**Acknowledge** on a firing alert tells everyone you're on it: repeats stop, and you still hear when it resolves. The
+alert shows **Acknowledged by** and your name. **Undo ack** starts repeats again. If the rule has **Remind every**
+set, reminders continue after acknowledging.
+
+Alert emails sent to members have an **Acknowledge** button that works without signing in. The link works once and
+expires after 24 hours.
+
+### Silence
+
+A silence stops notifications for matching alerts for a while. Choose **Silence** on a firing alert, or add one on
+the **Silences** tab.
+
+<Screenshot
+  file="alerts/silence.png"
+  alt="The Silence alerts dialog for Server silent on web-staging-1, with rule, server, From now or Every week, a duration and a comment"
+/>
+
+- Match a rule, a server, both, or neither (every alert on every server).
+- **From now** silences for 1 hour, 4 hours, 1 day or 1 week. **Every week** silences on chosen days between two
+  times, in your browser's time zone; the window can run past midnight.
+- Add a **Comment** so others know why.
+- A one-off silence lasts at most a year, and a workspace can have up to 200 active or upcoming silences.
+- **End now** ends a silence early.
+
+### Mute a server
+
+On a server's page, **Mute** turns off notifications for that server for 1 hour, 4 hours, 1 day or 1 week. The
+server shows **Muted until** and the time; **Unmute** ends it early.
+
+### What silences and mutes do
+
+They stop notifications only. Rules are still checked, and alerts still fire, resolve and appear in **History**. When a
+silence or mute ends, an alert that is still firing sends one **Still firing after the silence** message. An alert
+that resolved in the meantime isn't announced.
+
+## History
+
+The **History** tab lists resolved alerts, newest first, with search, server and severity filters and a **CSV**
+export. Choose **Load older** for more.
+
+<Screenshot
+  file="alerts/history.png"
+  alt="The History tab listing resolved alerts with severity, server, how long ago, how long each lasted and who acknowledged it"
+/>
+
+Open any alert for its details: the values around the alert, and a timeline of when it was pending, fired, who was
+notified, where it was delivered, and when it recovered and resolved.
+
+<Screenshot
+  file="alerts/alert-detail.png"
+  alt="Details of a resolved Disk almost full alert: a chart of disk usage and a timeline from Pending and Fired to Recovering and Resolved"
+/>
+
+## Who can do what
+
+Everyone in the workspace can see alerts, rules, silences and contact points. Changing them depends on the role's
+permissions; see [Members and permissions](/docs/workspace/members#roles-and-permissions).
+
+| To | You need |
+| --- | --- |
+| Change built-in rules and your own rules | **Edit alert rules**. Built-in rules also need access to all servers. |
+| Acknowledge alerts, add or end silences | **Respond to alerts**. Members have it by default. |
+| Mute a server | **Manage servers** |
+| Add or change contact points | **Edit contact points** and access to all servers |
+
+A member who sees only some servers can change rules and silences only for those servers.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| An alert you expected doesn't fire | Check that the rule is on, on the **Rules** tab and on the server's **Rules on this server**. A rule with **Wait before alerting** shows the alert as pending first. |
+| **Server silent** doesn't fire for a server that sends nothing | It isn't raised while the agent is offline; look for **Agent offline** instead. |
+| A metric rule never fires on a server | The server may send no data for that metric. Check the rule's preview, and **If the data stops** in its timing. |
+| **Alerts haven't been checked since** | Rule checks are behind, and nothing notifies until they resume. Watch the **Firing** tab yourself until the banner clears. |
+| **Last check skipped** and rule names | Those rules couldn't be checked; their alerts stay as they were until the next check works. |
+| *Your role can't change rules. Ask the workspace owner.* | Your role doesn't have **Edit alert rules**. |
+| *… can only be turned off per server, not given its own threshold.* | **Server silent** and **Service down** have no per-server threshold; turn them off for the server instead. |
+| An alert fired but nobody was notified | See [Notifications](/docs/alerts/notifications#troubleshooting). |
+
+## Related
+
+- [Notifications](/docs/alerts/notifications)
+- [Host metrics](/docs/metrics/host-metrics)
+- [Troubleshoot the agent](/docs/agent/troubleshoot)

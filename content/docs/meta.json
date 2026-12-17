@@ -1,4 +1,15 @@
 {
   "title": "Documentation",
-  "pages": ["index", "get-started", "agent", "logs", "metrics", "apm", "reference", "qa-fixtures"]
+  "pages": [
+    "index",
+    "get-started",
+    "agent",
+    "logs",
+    "metrics",
+    "apm",
+    "alerts",
+    "workspace",
+    "reference",
+    "qa-fixtures"
+  ]
 }
