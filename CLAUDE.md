@@ -98,10 +98,12 @@ build to a public URL. Production builds never contain draft or unreleased conte
 npm run dev            # published pages only, http://localhost:3000
 npm run dev:preview    # all pages with status banners
 npm run check          # everything CI runs: content checks, lint, typecheck, production build, output checks
+npm run check:preview  # links and anchors on every page, including draft and unreleased (preview build)
 ```
 
 `npm run check` must pass before every commit. `check:output` must run on a production build (`npm run build`), not a
-preview build; it fails on a preview build by design.
+preview build; it fails on a preview build by design. Run `npm run check:preview` too when you add or change unpublished pages, then
+`npm run build` again so `out/` holds a production build.
 
 ## Writing pages
 

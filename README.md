@@ -28,6 +28,7 @@ npm run dev:preview    # every page, including draft and unreleased, with status
 | `types:check` | Generates route and MDX types, then runs `tsc` |
 | `check:content` | Checks the MDX sources: `status` and `title` present, no private content, referenced images exist, leak fixtures present |
 | `check:output` | Checks `out/` after a production build: no draft or unreleased content, internal links and anchors resolve, required files exist, sitemap entries exist |
+| `check:preview` | Builds a preview and checks links, anchors, required files and the sitemap on every page, including draft and unreleased ones. Run it before handing over new pages |
 | `check` | All of the above in order: `check:content`, `lint`, `types:check`, `build`, `check:output`. CI runs this |
 
 ## How it works

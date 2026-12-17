@@ -1,0 +1,84 @@
+---
+title: Requirements
+description: Supported operating systems and CPUs, what the server needs, network access, local ports and disk use.
+status: unreleased
+requires:
+  backend: true
+  console: true
+  agent: '0.9.0'
+features: [agent-install, agent-config, log-sources, host-metrics, apm, apm-other-languages]
+---
+
+## Operating systems
+
+| System | CPU | Service manager | Status |
+| --- | --- | --- | --- |
+| Linux with systemd | x86-64 (`amd64`), ARM64 (`arm64`) | systemd | Supported |
+| macOS | Apple silicon (`arm64`) | launchd | Supported, with the limits below |
+
+Not supported: Windows, Intel Macs, Linux without systemd, and other CPU types.
+
+On an Apple silicon Mac, the installer also works from a terminal running under Rosetta: it installs the Apple
+silicon build.
+
+## On the server
+
+- `root` access through `sudo`. The installer and the agent run as `root`, so they can read any log file and the
+  systemd journal.
+- `bash`, `curl`, `tar`, and `sha256sum` or `shasum`.
+- On macOS, `lsof`, which the agent uses to find the process behind a log source's port (it ships with macOS).
+
+## Network
+
+| Direction | What | Why |
+| --- | --- | --- |
+| Outbound | HTTPS (port 443) to your workspace address, for example `acme.infra24.io` | The installer downloads the agent from it, and the agent sends all data to it. |
+| Inbound | None | Nothing connects to the server from outside. |
+
+The agent and Vector can use an HTTP proxy. See [Use a proxy](/docs/agent/configuration#use-a-proxy).
+
+## Local ports
+
+| Address | When | Setting |
+| --- | --- | --- |
+| `127.0.0.1:4318` | Only while traces are turned on for the server. Applications on the server send OpenTelemetry traces here. | `LOGDECK_OTLP_ADDR` |
+
+The address is local to the server and isn't reachable from other machines.
+
+## Disk
+
+The agent buffers data on disk in its data directory (`/var/lib/logdeck-agent` on Linux) when your workspace can't be
+reached, and sends it when the connection is back. The buffers can grow to about:
+
+| Buffer | Maximum |
+| --- | --- |
+| Logs | 256 MiB |
+| Metrics | 256 MiB |
+| Traces | 128 MiB |
+
+Leave room for these buffers, about 650 MiB in total, in addition to the agent and Vector binaries.
+
+## What works where
+
+| Feature | Linux | macOS |
+| --- | --- | --- |
+| Logs from files | Yes | Yes |
+| Logs from Docker containers | Yes | Not tested |
+| Logs from systemd/journald | Yes | No |
+| Host metrics: CPU, memory, disks, filesystems, network, load | Yes | Yes |
+| Host metrics: TCP connections, per-service and per-container CPU and memory | Yes | No |
+| Traces (OpenTelemetry) | Yes | Yes |
+
+## Application tracing
+
+Applications send traces to the agent with OpenTelemetry, over OTLP/HTTP.
+
+| Language | Status |
+| --- | --- |
+| Node.js | Tested end to end |
+| Other languages | Not tested yet. OpenTelemetry SDKs that export OTLP/HTTP may work, but Infra24 doesn't support them yet. |
+
+## Agent versions
+
+Install or update to the current agent. Some features need a minimum agent version; the pages for those features say
+which. To check a server's version, see [Manage the agent](/docs/agent/manage#check-the-agent-in-the-console).

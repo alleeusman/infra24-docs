@@ -1,4 +1,4 @@
 {
   "title": "Documentation",
-  "pages": ["index", "get-started", "agent", "logs", "apm", "qa-fixtures"]
+  "pages": ["index", "get-started", "agent", "logs", "apm", "reference", "qa-fixtures"]
 }

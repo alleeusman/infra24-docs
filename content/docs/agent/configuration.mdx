@@ -1,0 +1,141 @@
+---
+title: Agent configuration
+description: Every setting the agent reads from /etc/logdeck-agent.env, its default, and how to change it safely.
+status: unreleased
+requires:
+  backend: true
+  console: true
+  agent: '0.9.0'
+features: [agent-config]
+---
+
+Most of what the agent does is set in the console: log sources, service checks and traces are configured per server,
+and the agent picks up changes on its own. The settings on this page are the few that live on the server itself,
+such as the workspace address, a proxy, or a database password that should never leave the server.
+
+## Where settings live
+
+The installer writes the settings to `/etc/logdeck-agent.env`, which only `root` can read. One setting per line:
+
+```bash title="/etc/logdeck-agent.env"
+LOGDECK_API_BASE=https://acme.infra24.io
+LOGDECK_DATA_DIR=/var/lib/logdeck-agent
+LOGDECK_VECTOR_BIN=/usr/local/lib/logdeck-agent/vector
+```
+
+- Write `KEY=value`, without quotes and without spaces around `=`. On macOS, quotes would become part of the value.
+- Lines starting with `#` are ignored.
+- Running the installer again keeps the file. Settings you added yourself, such as a proxy, stay as they are.
+
+## Change a setting
+
+1. Edit the file as root, for example with `sudo nano /etc/logdeck-agent.env`.
+2. Restart the agent:
+
+   <Tabs items={['Linux', 'macOS']}>
+   <Tab value="Linux">
+
+   ```bash
+   sudo systemctl restart logdeck-agent
+   ```
+
+   </Tab>
+   <Tab value="macOS">
+
+   ```bash
+   sudo launchctl kickstart -k system/io.logdeck.agent
+   ```
+
+   </Tab>
+   </Tabs>
+
+3. Check the agent's log for a new `starting version=…` line and no errors. See
+   [Manage the agent](/docs/agent/manage#check-the-agent-on-the-server).
+
+For the settings the installer manages (`LOGDECK_API_BASE`, `LOGDECK_DATA_DIR`, `LOGDECK_VECTOR_BIN`,
+`LOGDECK_PG_PASSWORD` and `LOGDECK_PG_HOST`), you can instead run the installer again with the new value; it
+restarts the agent for you:
+
+```bash title="On your server"
+curl -sSL https://acme.infra24.io/api/agent/install.sh | sudo \
+  LOGDECK_PG_HOST="db.example.internal" bash
+```
+
+## Settings
+
+### Connection
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `LOGDECK_API_BASE` | none (required) | Your workspace address, for example `https://acme.infra24.io`. The agent sends all its data here. Set by the installer; don't change it. |
+| `LOGDECK_REGISTRATION_TOKEN` | none | The one-time token from the console. Used only on the first start, before the agent has credentials. The installer writes it; once the agent has registered, the line has no effect. |
+| `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | none | A proxy for the agent's own requests and for Vector. Lowercase names also work. See [Use a proxy](#use-a-proxy). |
+
+### Files
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `LOGDECK_DATA_DIR` | `/var/lib/logdeck-agent` on Linux, `/usr/local/var/logdeck-agent` on macOS | Where the agent keeps its credentials, its status file and its buffers. |
+| `LOGDECK_VECTOR_BIN` | `/usr/local/lib/logdeck-agent/vector` | The Vector binary. The installer sets it to the bundled, tested version. |
+| `LOGDECK_ENV_FILE` | none | A settings file for the agent to read itself. On macOS the launchd service sets it to `/etc/logdeck-agent.env`. You also need it to run `logdeck-agent status`; see [Manage the agent](/docs/agent/manage#check-the-agent-on-the-server). |
+
+<Callout type="warn" title="Moving the data directory">
+  The data directory holds the agent's credentials. If you point `LOGDECK_DATA_DIR` at an empty directory, the agent
+  stops with `no credentials in data dir`. Stop the agent, move the directory's contents, change the setting, then
+  start the agent again.
+</Callout>
+
+### Timing
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `LOGDECK_HEARTBEAT_INTERVAL` | `60s` | How often the agent reports to your workspace and checks for configuration changes. |
+| `LOGDECK_REDISCOVER_INTERVAL` | `30s` | How often the agent looks again for the processes behind your log sources, for example after a container restarts. |
+
+Durations are a number of seconds (`90`) or a value with a unit (`90s`, `2m`). An invalid value is ignored and the
+default is used.
+
+Keep the heartbeat at 60 seconds or less. The console shows a server as **Stale** when its last heartbeat is more
+than 2 minutes old and **Offline** after 3 minutes, and configuration changes reach the agent with the heartbeat.
+
+### Log sources
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `LOGDECK_PORT_PROBE_HOST` | none | Comma-separated host names or IP addresses. When the agent can't find a local process listening on a log source's port, it tries to connect to the port on these hosts and, if that works, reports the source as up. |
+
+### Traces
+
+| Setting | Default | Minimum agent | Description |
+| --- | --- | --- | --- |
+| `LOGDECK_OTLP_ADDR` | `127.0.0.1:4318` | 0.8.0 | Where the agent receives OpenTelemetry traces (OTLP over HTTP) from applications on the server. It only listens when traces are turned on for the server. Change it if another program already uses port 4318, and point your applications at the new address. |
+
+### PostgreSQL service check
+
+These settings are for a PostgreSQL service check that signs in with a password. Infra24 never stores this password:
+it stays in this file on the server.
+
+| Setting | Default | Minimum agent | Description |
+| --- | --- | --- | --- |
+| `LOGDECK_PG_PASSWORD` | none | 0.4.0 | The password for the PostgreSQL service check. |
+| `LOGDECK_PG_HOST` | none | 0.9.0 | The one other machine (`host` or `host:port`) the agent may send that password to. When it's empty, the password is only used for a database on this server. |
+| `LOGDECK_PG_SSLROOTCERT` | none | 0.9.0 | A CA certificate file for verifying that database's TLS certificate. |
+
+## Use a proxy
+
+Add the proxy to `/etc/logdeck-agent.env` and restart the agent:
+
+```bash title="/etc/logdeck-agent.env"
+HTTPS_PROXY=http://proxy.example.internal:3128
+NO_PROXY=localhost,127.0.0.1
+```
+
+The agent uses the proxy for its own requests and passes it to Vector through Vector's configuration file, which only
+`root` can read, so a proxy password isn't exposed to other processes. To install through a proxy, see
+[Install behind a proxy](/docs/agent/install#install-behind-a-proxy).
+
+## Related
+
+- [Install the agent](/docs/agent/install)
+- [Manage the agent](/docs/agent/manage)
+- [Requirements](/docs/reference/requirements)

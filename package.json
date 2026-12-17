@@ -13,6 +13,7 @@
     "types:check": "next typegen && tsc --noEmit",
     "check:content": "node scripts/check-content.mjs",
     "check:output": "node scripts/check-output.mjs",
+    "check:preview": "npm run build:preview && node scripts/check-output.mjs --links-only",
     "check": "npm run check:content && npm run lint && npm run types:check && npm run build && npm run check:output"
   },
   "dependencies": {

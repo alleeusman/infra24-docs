@@ -1,6 +1,6 @@
 ---
 title: Install the agent
-description: Requirements, the one-line install, what it changes on the server, and how to check the agent is running.
+description: Install the agent on a server with one command, check that it connected, and see what it changes on the server.
 status: unreleased
 requires:
   backend: true
@@ -8,25 +8,18 @@ requires:
 features: [agent-install, agent-lifecycle, agent-config]
 ---
 
-The agent is a small service that runs on each server you monitor. It collects logs and metrics, receives traces from
-your applications, and sends everything to your workspace over HTTPS.
+The agent is a small service that runs on each server you monitor. It collects logs and metrics, receives traces
+from your applications, and sends everything to your workspace over HTTPS. You install it with one command that you
+copy from the console.
 
-## Requirements
-
-| | Supported |
-| --- | --- |
-| Operating system | Linux with systemd, or macOS on Apple silicon |
-| CPU | x86-64 (`amd64`) or ARM64 (`arm64`) on Linux; ARM64 on macOS |
-| Access | `root` (the installer and the agent run as root so they can read any log file and the systemd journal) |
-| Tools | `bash`, `curl`, `tar`, and `sha256sum` or `shasum` |
-| Network | Outbound HTTPS to your workspace address. No inbound ports. |
-
-Not supported: Windows, Intel Macs, and Linux distributions without systemd.
-
-<Callout type="info" title="Why the names say logdeck">
-  The agent's binary, service and settings use the name `logdeck` (for example `logdeck-agent` and
-  `LOGDECK_API_BASE`). These names are kept on purpose so existing installations keep working.
-</Callout>
+<Prerequisites>
+  - A server in the console. If you don't have one yet, open **Servers** and choose **Add server**.
+  - Linux with systemd (x86-64 or ARM64), or macOS on Apple silicon. Full details are in
+    [Requirements](/docs/reference/requirements).
+  - `sudo` on the server, and `bash`, `curl`, `tar` and `sha256sum` (or `shasum`).
+  - Outbound HTTPS from the server to your workspace address, for example `acme.infra24.io`.
+  - The **Manage agents** permission in your workspace. The workspace owner always has it.
+</Prerequisites>
 
 ## Install
 
@@ -34,10 +27,10 @@ Not supported: Windows, Intel Macs, and Linux distributions without systemd.
 
 <Step>
 
-### Get an install command
+### Copy the install command
 
-In the console, open **Servers**, choose the server, and open the **Agent** tab. Choose **New agent token** and copy
-the command. It contains your workspace address and a one-time token:
+In the console, open **Servers**, choose the server and open its **Agent** tab. Choose **New agent token**, then
+**Copy command**. The command contains your workspace address and a one-time token:
 
 ```bash title="On your server"
 curl -sSL https://acme.infra24.io/api/agent/install.sh | sudo \
@@ -45,7 +38,8 @@ curl -sSL https://acme.infra24.io/api/agent/install.sh | sudo \
   LOGDECK_REGISTRATION_TOKEN="<token from the console>" bash
 ```
 
-The token is shown only once and expires. Registering a new agent with it replaces the server's current agent.
+The token is shown only once and expires after 24 hours (the tab shows the time left). If the server already has a
+connected agent, registering a new one replaces it.
 
 </Step>
 
@@ -55,39 +49,58 @@ The token is shown only once and expires. Registering a new agent with it replac
 
 Paste the command into a shell on the server. The installer:
 
-1. Downloads the agent for your operating system and CPU, together with the Vector log shipper it uses.
-2. Checks the download against its SHA-256 checksum and stops if they don't match.
-3. Installs the files listed below and starts the agent as a service.
+1. Detects the operating system and CPU, and downloads the matching agent together with the Vector log shipper it
+   uses.
+2. Checks the download against its SHA-256 checksum. If they don't match, it stops and installs nothing.
+3. Installs the files listed under [What the installer changes](#what-the-installer-changes), starts the agent as a
+   service, and sets it to start at boot.
+
+It ends with a short summary:
+
+```text
+logdeck-agent: running
+  config:  /etc/logdeck-agent.env
+  status:  systemctl status logdeck-agent
+  logs:    journalctl -u logdeck-agent -f
+```
 
 </Step>
 
 <Step>
 
-### Check that it's running
+### Check that it connected
 
-The console's **Agent** tab changes to **Connected** when the agent registers, usually within a few seconds. On
-the server you can check the service:
+In the console, the **Agent** tab changes from **Waiting for the agent to connect…** to **Connected**, usually
+within a few seconds. The server's status shows **Online**, and **Version** shows the agent version.
+
+On the server, the agent's log shows it registering. Each line starts with a timestamp:
 
 <Tabs items={['Linux', 'macOS']}>
 <Tab value="Linux">
 
 ```bash
-systemctl status logdeck-agent
-journalctl -u logdeck-agent -f
+sudo journalctl -u logdeck-agent -n 20
 ```
 
 </Tab>
 <Tab value="macOS">
 
 ```bash
-sudo launchctl print system/io.logdeck.agent
-tail -f /var/log/logdeck-agent.log
+sudo tail -n 20 /var/log/logdeck-agent.log
 ```
 
 </Tab>
 </Tabs>
 
-A healthy agent logs `registered agentId=…` on first start, then `vector config applied …`.
+```text
+logdeck-agent: starting version=0.9.0 api=https://acme.infra24.io data=/var/lib/logdeck-agent
+logdeck-agent: registering with central API…
+logdeck-agent: registered agentId=… serverId=…
+logdeck-agent: vector config applied version=… projects=0 collectable=0 …
+```
+
+`projects` counts the log sources configured for the server. Add one next: see
+[Quick start](/docs/get-started/quickstart#add-a-log-source).
 
 </Step>
 
@@ -99,43 +112,51 @@ A healthy agent logs `registered agentId=…` on first start, then `vector confi
 | --- | --- |
 | `/usr/local/bin/logdeck-agent` | The agent |
 | `/usr/local/lib/logdeck-agent/vector` | The bundled Vector binary |
-| `/etc/logdeck-agent.env` | Settings, readable by root only |
-| `/var/lib/logdeck-agent` (Linux), `/usr/local/var/logdeck-agent` (macOS) | The agent's credentials, status and buffers |
-| `/etc/systemd/system/logdeck-agent.service` (Linux) | systemd service, restarted automatically |
-| `/Library/LaunchDaemons/io.logdeck.agent.plist` (macOS) | launchd service; output goes to `/var/log/logdeck-agent.log` |
+| `/etc/logdeck-agent.env` | The agent's settings, readable by root only. See [Agent configuration](/docs/agent/configuration). |
+| `/var/lib/logdeck-agent` (Linux), `/usr/local/var/logdeck-agent` (macOS) | The data directory: the agent's credentials, its status file and its buffers |
+| `/etc/systemd/system/logdeck-agent.service` (Linux) | The systemd service. It restarts the agent 5 seconds after any exit. |
+| `/Library/LaunchDaemons/io.logdeck.agent.plist` (macOS) | The launchd service. Output goes to `/var/log/logdeck-agent.log`. |
 
-After the first start, the agent swaps the token for its own credentials and no longer needs it.
+The agent and Vector run as `root`, so they can read any log file and the systemd journal.
 
-## Use a proxy
+On its first start, the agent exchanges the token for its own credentials, which it keeps in
+`credentials.json` in the data directory. From then on it no longer uses the token.
 
-If the server reaches the internet through a proxy, add the standard proxy variables to `/etc/logdeck-agent.env`.
-The agent uses them for its own requests and passes them to Vector. Then restart the agent; on Linux:
+## Install behind a proxy
 
-```bash title="/etc/logdeck-agent.env"
-HTTPS_PROXY=http://proxy.internal:3128
-NO_PROXY=localhost,127.0.0.1
+If the server reaches the internet through an HTTP proxy, pass the proxy to the installer too, because `sudo` drops
+your shell's proxy variables:
+
+```bash title="On your server"
+curl -sSL https://acme.infra24.io/api/agent/install.sh | sudo \
+  HTTPS_PROXY="http://proxy.example.internal:3128" \
+  LOGDECK_API_BASE="https://acme.infra24.io" \
+  LOGDECK_REGISTRATION_TOKEN="<token from the console>" bash
 ```
 
-```bash
-sudo systemctl restart logdeck-agent
-```
+The installer doesn't save the proxy. Add it to the agent's settings so the agent and Vector use it, then restart the
+agent; see [Use a proxy](/docs/agent/configuration#use-a-proxy).
 
-## Update the agent
+If the agent can't reach your workspace on its first start, it can't register: the service keeps restarting until it
+can. Add the proxy setting and restart it; the token still works as long as it hasn't expired.
 
-When a newer agent is available, the **Agent** tab shows **Update available**. Run the installer again without a
-token; your settings and registration are kept:
+## If the installation fails
 
-```bash
-curl -sSL https://acme.infra24.io/api/agent/install.sh | sudo bash
-```
-
-The agent restarts and reports its new version within a minute.
-
-## If something goes wrong
-
-| Symptom | What to do |
+| Message or symptom | Cause and fix |
 | --- | --- |
-| The installer says `run as root (sudo)` | Run the command with `sudo`, as copied from the console. |
-| The installer says `systemd not found` | The server's Linux distribution doesn't use systemd, which the agent needs. |
-| The tab stays on **Waiting for the agent to connect…** | Check the agent's log (see above), and that the server can reach your workspace address over HTTPS. |
-| The token was used or has expired | Choose **New agent token** and run the new command. |
+| `install.sh: run as root (sudo)` | Run the command with `sudo`, as copied from the console. |
+| `install.sh: systemd not found` | The server's Linux distribution doesn't use systemd, which the agent needs. |
+| `install.sh: Intel Mac is not supported` | Only Apple silicon Macs are supported. |
+| `install.sh: unsupported OS …` or `unsupported CPU …` | See [Requirements](/docs/reference/requirements) for supported systems. |
+| `install.sh: no agent download for …` or `could not download checksums.txt` | The server couldn't download from your workspace. Check its outbound HTTPS access, DNS and proxy. |
+| `install.sh: checksum mismatch …; nothing was installed` | The download was changed or cut off on the way, often by a proxy. Run the command again; if it keeps failing, check the proxy. |
+| `logdeck-agent: not running; see: …` | The service started but exited. Run the command it prints to read the agent's log. |
+| The tab stays on **Waiting for the agent to connect…** | Read the agent's log (see [Check that it connected](#check-that-it-connected)). A line with `401 Unauthorized` means the token was already used or has expired: choose **New agent token** and run the new command. |
+| **New agent token** is disabled | The server is disabled. Turn on **Enabled** on its **Settings** tab first. |
+| The tab says your role can't create agent tokens | Ask the workspace owner for the **Manage agents** permission. |
+
+## Next steps
+
+- [Quick start: add a log source](/docs/get-started/quickstart#add-a-log-source)
+- [Agent configuration](/docs/agent/configuration)
+- [Manage the agent](/docs/agent/manage): update, check status, re-register or remove it.

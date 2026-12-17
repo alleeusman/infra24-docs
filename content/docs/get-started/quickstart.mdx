@@ -1,6 +1,6 @@
 ---
 title: Quick start
-description: Create a workspace, connect your first server and see its logs in a few minutes.
+description: Create a workspace, connect your first server and see its logs.
 status: unreleased
 requires:
   backend: true
@@ -8,10 +8,12 @@ requires:
 features: [signup, servers, agent-install, log-sources, logs-explore]
 ---
 
-This guide takes you from a new workspace to live log lines from one server.
+This guide takes you from a new workspace to live log lines from one server. Allow about 15 minutes, plus the time
+it takes for your workspace to be approved.
 
 <Prerequisites>
-  - A server running Linux with systemd (x86-64 or ARM64), or a Mac with Apple silicon.
+  - A server running Linux with systemd (x86-64 or ARM64), or a Mac with Apple silicon. See
+    [Requirements](/docs/reference/requirements).
   - `sudo` access on that server.
   - Outbound HTTPS from the server to the internet. The server needs no open inbound ports.
   - An application on the server that writes logs, and the port it listens on.
@@ -23,12 +25,19 @@ This guide takes you from a new workspace to live log lines from one server.
 
 ### Create your workspace
 
-Go to [infra24.io](https://infra24.io) and sign up with your work email, a workspace name and a workspace address.
-The address becomes your workspace's own URL, for example `acme.infra24.io`. It can use 3–20 lowercase letters,
-digits and hyphens.
+1. Go to [infra24.io](https://infra24.io) and choose **Create a workspace**.
+2. Enter a **Workspace name**, a **Workspace address**, **Your name** and your **Work email**, then choose
+   **Continue**.
 
-Open the link in the confirmation email to create the workspace. New workspaces are reviewed before they open; the
-console shows **Waiting for approval** until then and refreshes on its own.
+   The workspace address becomes your workspace's own URL: `acme` gives `https://acme.infra24.io`. It uses 3–20
+   lowercase letters, numbers and hyphens, and some addresses are reserved.
+3. Open the link in the email **Confirm your email to create your Infra24 workspace**. The link works for one
+   hour; if it has expired, the page offers **Send a new link**.
+4. Check the details and choose **Confirm email and create workspace**. The page shows **Workspace created**.
+   Choose **Set your password** and set it.
+
+An Infra24 admin reviews each new workspace before anyone can sign in. Until then, signing in shows **This workspace
+is pending approval**. You get an email when the workspace is approved; then sign in at your workspace address.
 
 </Step>
 
@@ -36,11 +45,14 @@ console shows **Waiting for approval** until then and refreshes on its own.
 
 ### Add a server
 
-In your workspace, open **Servers** and choose **Add server**. Enter:
+1. Open **Servers** and choose **Add server**.
+2. Fill in:
+   - **Server name**: how the server appears in Infra24, for example `api-prod-1`.
+   - **Hostname**: the machine's host name, for example `ip-10-0-4-21`.
+   - **Environment**: Production, Staging, Beta, QA or Development.
+3. Leave **Enabled** on and save.
 
-- **Server name**: how the server appears in Infra24, for example `api-prod-1`.
-- **Hostname**: the machine's host name, for example `ip-10-0-4-21`.
-- **Environment**: Production, Staging, Beta, QA or Development.
+The console opens the new server on its **Agent** tab.
 
 </Step>
 
@@ -48,23 +60,26 @@ In your workspace, open **Servers** and choose **Add server**. Enter:
 
 ### Install the agent
 
-On the server's page, open the **Agent** tab and choose **New agent token**. Copy the command and run it on the
-server:
+1. On the **Agent** tab, choose **New agent token**, then **Copy command**.
+2. Run the command on the server:
 
-```bash title="On your server"
-curl -sSL https://acme.infra24.io/api/agent/install.sh | sudo \
-  LOGDECK_API_BASE="https://acme.infra24.io" \
-  LOGDECK_REGISTRATION_TOKEN="<token from the console>" bash
-```
+   ```bash title="On your server"
+   curl -sSL https://acme.infra24.io/api/agent/install.sh | sudo \
+     LOGDECK_API_BASE="https://acme.infra24.io" \
+     LOGDECK_REGISTRATION_TOKEN="<token from the console>" bash
+   ```
 
-The command in the console already contains your workspace address and token. The token works once and expires, so
-copy it right away. When the agent registers, the tab changes from **Waiting for the agent to connect…** to
-**Connected**.
+   The copied command already contains your workspace address and token.
+
+The installer prints `logdeck-agent: running` when it finishes. In the console, the tab changes from **Waiting for
+the agent to connect…** to **Connected**, and the server's status becomes **Online**.
 
 <Callout type="warn" title="Treat the token like a password">
-  Anyone with an unused token can register a machine as this server. If you lose it, choose **New agent token**
-  again.
+  For 24 hours, an unused token can register any machine as this server. It is shown only once; if you lose it,
+  choose **New agent token** again.
 </Callout>
+
+If the tab keeps waiting, see [Install the agent](/docs/agent/install#if-the-installation-fails).
 
 </Step>
 
@@ -72,13 +87,14 @@ copy it right away. When the agent registers, the tab changes from **Waiting for
 
 ### Add a log source
 
-Still on the server's page, choose **Add log source** and enter:
-
-- **Name**: the application, for example `orders-api`.
-- **Port**: the port the application listens on, for example `5000`.
-- **How logs are collected**: leave **Auto-detect** to let the agent find the process on that port and work out
-  whether it logs to Docker, systemd or files. Pick **Docker**, **Systemd / Journald** or **Files** to set it
-  yourself.
+1. On the server's page, open the **Sources** tab and choose **Add log source**.
+2. Fill in:
+   - **Name**: the application, for example `orders-api`.
+   - **Port**: the port the application listens on, for example `5000`.
+   - **How logs are collected**: leave it on **Auto-detect**. The agent finds the process listening on that port
+     and works out whether it logs through Docker, systemd or files. Pick **Docker**, **Systemd / Journald** or
+     **Files** only to set it yourself.
+3. Save.
 
 The agent picks up the change within about a minute.
 
@@ -88,7 +104,9 @@ The agent picks up the change within about a minute.
 
 ### See your logs
 
-Open **Logs**, then **Explore**. The agent sends new lines only, so if the application is quiet, make it write
+On the server's page, choose **Open logs**. This opens **Logs** on the **Explore** tab, filtered to this server.
+
+The agent sends new lines only, not what the application wrote before. If the application is quiet, make it write
 something, for example by sending it a request. Lines appear within a few seconds.
 
 </Step>
@@ -97,11 +115,6 @@ something, for example by sending it a request. Lines appear within a few second
 
 ## Next steps
 
-<Cards>
-  <Card title="Explore logs" href="/docs/logs/explore">
-    Filter, live tail, see surrounding lines and export.
-  </Card>
-  <Card title="Set up APM" href="/docs/apm/overview">
-    Trace requests through your Node.js applications.
-  </Card>
-</Cards>
+- [Install the agent](/docs/agent/install): what the installer changes, and how to install behind a proxy.
+- [Manage the agent](/docs/agent/manage): update, re-register or remove it.
+- [Agent configuration](/docs/agent/configuration): every setting the agent reads.

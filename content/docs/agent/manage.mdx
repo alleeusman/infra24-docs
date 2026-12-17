@@ -1,0 +1,175 @@
+---
+title: Manage the agent
+description: Check, update, restart, re-register, revoke and uninstall the agent.
+status: unreleased
+requires:
+  backend: true
+  console: true
+features: [agent-lifecycle, agent-install]
+---
+
+After installation the agent runs on its own: it restarts after a crash or a reboot and picks up configuration changes
+from the console. This page covers the tasks you do by hand. Creating tokens and revoking agents needs the
+**Manage agents** permission.
+
+## Check the agent in the console
+
+Open **Servers** and choose the server. The status next to its name, and the **Agent** tab, show:
+
+| Status | Meaning |
+| --- | --- |
+| **Online** | The agent reported within the last 2 minutes. It reports every 60 seconds. |
+| **Stale** | The last report is more than 2 minutes old. Often a short network problem. |
+| **Offline** | No report for more than 3 minutes. The agent is stopped, or can't reach your workspace. |
+| **Not connected** | No agent has registered for this server yet. |
+| **Revoked** | The agent was revoked and can no longer send data. |
+
+The **Agent** tab also shows **Last heartbeat** and the agent's **Version**. When a newer agent is available, it shows
+**Update available** and the command to update.
+
+## Check the agent on the server
+
+<Tabs items={['Linux', 'macOS']}>
+<Tab value="Linux">
+
+```bash
+systemctl status logdeck-agent            # is the service running?
+sudo journalctl -u logdeck-agent -f       # follow the agent's log
+logdeck-agent version                     # installed version
+```
+
+</Tab>
+<Tab value="macOS">
+
+```bash
+sudo launchctl print system/io.logdeck.agent | grep state   # "state = running"
+sudo tail -f /var/log/logdeck-agent.log                     # follow the agent's log
+logdeck-agent version                                       # installed version
+```
+
+</Tab>
+</Tabs>
+
+To see what the agent found for each log source, run `status`. It needs the agent's settings, so point it at the
+settings file:
+
+```bash
+sudo LOGDECK_ENV_FILE=/etc/logdeck-agent.env logdeck-agent status
+```
+
+It prints the state the agent last saved, as JSON:
+
+- `projects`: one entry per log source, with `up` (a process is listening on its port), `runtime` (`docker`,
+  `systemd`, `files` or `none`), `collectable` (whether the agent can collect its logs) and, when something is wrong,
+  a `reason`.
+- `vector`: whether Vector is `running`, and its `last_error` if a configuration couldn't be applied.
+
+Without `LOGDECK_ENV_FILE`, the command stops with `LOGDECK_API_BASE is required`.
+
+## Update the agent
+
+Agents don't update themselves. When the **Agent** tab shows **Update available**, run the installer again on the
+server, without a token:
+
+```bash title="On your server"
+curl -sSL https://acme.infra24.io/api/agent/install.sh | sudo bash
+```
+
+The installer downloads the current agent and Vector, checks them, keeps your settings and registration, and restarts
+the agent. Within a minute the **Agent** tab shows the new **Version**.
+
+Some features need a minimum agent version, which their pages state. Servers keep the version they have until you
+update them.
+
+## Stop, start and restart
+
+<Tabs items={['Linux', 'macOS']}>
+<Tab value="Linux">
+
+```bash
+sudo systemctl restart logdeck-agent
+sudo systemctl stop logdeck-agent     # stops until the next start or reboot
+sudo systemctl start logdeck-agent
+```
+
+</Tab>
+<Tab value="macOS">
+
+```bash
+sudo launchctl kickstart -k system/io.logdeck.agent                    # restart
+sudo launchctl bootout system/io.logdeck.agent                         # stop
+sudo launchctl bootstrap system /Library/LaunchDaemons/io.logdeck.agent.plist   # start
+```
+
+</Tab>
+</Tabs>
+
+When the agent stops, it first lets Vector send what it still holds. While the agent is stopped, nothing is collected,
+and the server turns **Offline** after 3 minutes.
+
+## Revoke an agent
+
+Revoke an agent when its server is retired or you think its credentials have leaked.
+
+1. Open the server's **Agent** tab and choose **Revoke**.
+2. Confirm with **Revoke agent**.
+
+The agent's credentials stop working at once, and the server stops sending data until an agent registers again. The
+agent itself keeps running and logs `heartbeat failed: … 401 Unauthorized` every minute, so uninstall it or register
+it again.
+
+## Register an agent again
+
+Create a new token on the server's **Agent** tab (**New agent token**). Registering a new agent replaces the server's
+current agent: the old one is revoked.
+
+- **On a new machine,** for example after replacing the server: run the install command there.
+- **On the same machine,** for example after revoking: the agent keeps using its saved credentials and ignores a new
+  token, so delete them first, then run the install command:
+
+  ```bash title="On your server (Linux)"
+  sudo systemctl stop logdeck-agent
+  sudo rm /var/lib/logdeck-agent/credentials.json
+  ```
+
+  On macOS, stop the agent with `launchctl bootout` (see above) and delete
+  `/usr/local/var/logdeck-agent/credentials.json`.
+
+## Uninstall the agent
+
+1. In the console, [revoke the agent](#revoke-an-agent). To stop the server's alerts too, open its **Settings** tab,
+   turn off **Enabled** and save. Servers can't be deleted from the console; a disabled server can't register a new
+   agent.
+2. On the server, stop the agent and remove its files:
+
+<Tabs items={['Linux', 'macOS']}>
+<Tab value="Linux">
+
+```bash
+sudo systemctl disable --now logdeck-agent
+sudo rm /etc/systemd/system/logdeck-agent.service
+sudo systemctl daemon-reload
+sudo rm -rf /usr/local/bin/logdeck-agent /usr/local/lib/logdeck-agent \
+  /etc/logdeck-agent.env /var/lib/logdeck-agent
+```
+
+</Tab>
+<Tab value="macOS">
+
+```bash
+sudo launchctl bootout system/io.logdeck.agent
+sudo rm /Library/LaunchDaemons/io.logdeck.agent.plist
+sudo rm -rf /usr/local/bin/logdeck-agent /usr/local/lib/logdeck-agent \
+  /etc/logdeck-agent.env /usr/local/var/logdeck-agent /var/log/logdeck-agent.log
+```
+
+</Tab>
+</Tabs>
+
+If you changed `LOGDECK_DATA_DIR`, remove that directory instead of the default one. Data already sent to your
+workspace stays there.
+
+## Related
+
+- [Install the agent](/docs/agent/install)
+- [Agent configuration](/docs/agent/configuration)

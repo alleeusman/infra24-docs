@@ -1,0 +1,29 @@
+---
+title: Legacy names
+description: Why the agent's files, settings and headers still use the name logdeck.
+status: unreleased
+requires:
+  backend: true
+  console: true
+features: [agent-install, agent-config]
+---
+
+Infra24 was previously called LogDeck. The product's visible name has changed, but technical names that existing
+installations depend on still use `logdeck`. They are kept on purpose: renaming them would break agents that are
+already installed, along with your scripts and configuration management.
+
+Use these names exactly as shown, even on new installations:
+
+| Kind | Name |
+| --- | --- |
+| Agent binary | `/usr/local/bin/logdeck-agent` |
+| Service (Linux) | `logdeck-agent` (`/etc/systemd/system/logdeck-agent.service`) |
+| Service (macOS) | `io.logdeck.agent` (`/Library/LaunchDaemons/io.logdeck.agent.plist`) |
+| Settings file | `/etc/logdeck-agent.env` |
+| Settings | `LOGDECK_API_BASE`, `LOGDECK_DATA_DIR` and the other `LOGDECK_*` variables |
+| Data directory | `/var/lib/logdeck-agent` (Linux), `/usr/local/var/logdeck-agent` (macOS) |
+| Agent log (macOS) | `/var/log/logdeck-agent.log` |
+| Log prefix | Lines in the agent's log start with `logdeck-agent:` |
+| Webhook headers | `X-LogDeck-Signature` and `X-LogDeck-Timestamp`, sent with alert webhooks so you can check that a request came from your workspace |
+
+You don't need to change anything because of the name change.

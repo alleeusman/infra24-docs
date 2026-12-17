@@ -10,7 +10,7 @@ features: [servers, agent-install, log-sources, host-metrics, apm, alerts-builti
 
 Infra24 monitors Linux servers and the applications that run on them. A small agent on each server sends logs,
 metrics and traces to your **workspace**, where you search logs, build dashboards, follow slow requests and get
-alerted.
+alerted when something breaks.
 
 ## How it works
 
@@ -21,7 +21,7 @@ flowchart LR
     host["CPU, memory, disk, network"] --> agent
     app["Your app (OpenTelemetry)"] -- "127.0.0.1:4318" --> agent["Infra24 agent"]
   end
-  agent -- "HTTPS" --> ws["Your workspace<br/>name.infra24.io"]
+  agent -- "HTTPS" --> ws["Your workspace<br/>acme.infra24.io"]
   ws --> logs["Logs"]
   ws --> dash["Dashboards"]
   ws --> perf["Performance"]
@@ -29,42 +29,39 @@ flowchart LR
 ```
 
 1. You install the **agent** on each server with one command. It runs as a service and only makes outbound HTTPS
-   requests to your workspace. Nothing needs to connect to the server.
-2. The agent reads the log sources you add in the console, collects host metrics, and, if you turn on traces,
-   receives OpenTelemetry traces from your applications on the server itself.
-3. Your workspace stores the data. The console shows it under **Logs**, **Dashboards**, **Performance** and **Alerts**.
+   requests to your workspace address. Nothing needs to connect to the server.
+2. The agent reads the log sources you add in the console and collects host metrics. If you turn on traces for the
+   server, it also receives OpenTelemetry traces from applications running on that server.
+3. Your workspace stores the data. The console shows it under **Logs**, **Dashboards**, **Performance** and
+   **Alerts**.
+
+You configure log sources, service checks and traces in the console, per server, and the agent picks up changes on
+its own. You only work on the server itself to install, update or remove the agent.
 
 ## What Infra24 collects
 
 | Data | Where it comes from | Where you see it |
 | --- | --- | --- |
 | Logs | Files, systemd/journald units and Docker containers on the server | Logs |
-| Host metrics | The agent, every 15 seconds: CPU, memory, disks, filesystems, network and load | Dashboards, server pages |
-| Service checks | Docker containers automatically; PostgreSQL and Nginx when you set them up | Dashboards, alerts |
+| Host metrics | The agent, every 15 seconds: CPU, memory, disks, filesystems, network and load | Dashboards, the server's **Overview** tab |
+| Service checks | Docker containers, and PostgreSQL and Nginx when you set them up | Dashboards, alerts |
 | Traces | Your applications, through OpenTelemetry | Performance |
 
-<Callout title="Sensitive values are masked">
-  Before a log line is stored, Infra24 masks common secrets such as passwords, tokens, API keys, cookies and private
-  keys.
-</Callout>
+Before a log line is stored, Infra24 masks common secrets in it, such as passwords, tokens, API keys, cookies and
+private keys.
 
 ## Key terms
 
 | Term | Meaning |
 | --- | --- |
 | Workspace | Your organization's space in Infra24, with its own address such as `acme.infra24.io`. Members, servers and data belong to one workspace. |
-| Server | A machine you monitor. Each server runs one agent. |
-| Agent | The program installed on a server. It collects data and sends it to your workspace. |
+| Server | A machine you monitor. Each server has one active agent. |
+| Agent | The program installed on a server. It collects data and sends it to your workspace. Its files and settings use the name `logdeck-agent`; see [Legacy names](/docs/reference/legacy-names). |
+| Agent token | A one-time token, created in the console, that connects a newly installed agent to a server. |
 | Log source | An application whose logs the agent collects, identified by a name and the port it listens on. |
 | Contact point | Where alerts are sent: email, Slack or a webhook. |
 
 ## Next steps
 
-<Cards>
-  <Card title="Quick start" href="/docs/get-started/quickstart">
-    Go from a new workspace to your first log lines.
-  </Card>
-  <Card title="Install the agent" href="/docs/agent/install">
-    Requirements, the install command and how to check it worked.
-  </Card>
-</Cards>
+- [Quick start](/docs/get-started/quickstart): go from a new workspace to your first log lines.
+- [Requirements](/docs/reference/requirements): check that your servers are supported before you start.

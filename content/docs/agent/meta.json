@@ -1,1 +1,1 @@
-{ "title": "Agent", "defaultOpen": true, "pages": ["install"] }
+{ "title": "Agent", "defaultOpen": true, "pages": ["install", "configuration", "manage"] }
