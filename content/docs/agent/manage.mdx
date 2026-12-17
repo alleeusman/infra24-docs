@@ -120,12 +120,35 @@ it again.
 
 ## Register an agent again
 
-Create a new token on the server's **Agent** tab (**New agent token**). Registering a new agent replaces the server's
-current agent: the old one is revoked.
+Register again when the machine behind a server changes, or after you revoked its agent. Each server in Infra24
+has one agent at a time: when an agent registers with a server's token, it replaces that server's current agent, and
+the old one is revoked and stops sending data.
 
-- **On a new machine,** for example after replacing the server: run the install command there.
+<Callout type="warn" title="One machine per server">
+  Never use a server's token on a second machine that should stay monitored separately: that machine takes over the
+  server, and the first one stops sending. Add a new server for each machine instead.
+</Callout>
+
+<Steps>
+
+<Step>
+
+### Create a new token
+
+On the server's **Agent** tab, choose **New agent token** and copy the install command. Creating a token doesn't
+affect the agent that is connected now. The console shows how long the token stays valid; create another one if it
+expires.
+
+</Step>
+
+<Step>
+
+### Run the install command on the machine
+
+- **On a new machine,** for example after replacing the server: run the install command there. The old machine's
+  agent is revoked when the new one registers, so [uninstall it](#uninstall-the-agent) from the old machine.
 - **On the same machine,** for example after revoking: the agent keeps using its saved credentials and ignores a new
-  token, so delete them first, then run the install command:
+  token. Delete the saved credentials, then run the install command straight away:
 
   ```bash title="On your server (Linux)"
   sudo systemctl stop logdeck-agent
@@ -134,6 +157,22 @@ current agent: the old one is revoked.
 
   On macOS, stop the agent with `launchctl bootout` (see above) and delete
   `/usr/local/var/logdeck-agent/credentials.json`.
+
+  Delete the credentials only when you have a valid token ready: without them, the agent can't connect until it
+  registers again.
+
+</Step>
+
+<Step>
+
+### Check that it connected
+
+The **Agent** tab shows **Connected** with a recent heartbeat. If it stays on **Waiting for the agent to
+connect…**, check the agent on the server (see [Check the agent on the server](#check-the-agent-on-the-server)).
+
+</Step>
+
+</Steps>
 
 ## Uninstall the agent
 

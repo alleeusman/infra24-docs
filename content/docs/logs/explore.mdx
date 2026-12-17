@@ -1,67 +1,160 @@
 ---
-title: Explore logs
-description: Filter log lines, follow them live, see the lines around an event, and share or export what you found.
+title: Search and explore logs
+description: See log volume and errors at a glance, search and filter lines, follow them live, read the lines around an event, and save or export what you found.
 status: unreleased
 requires:
   backend: true
   console: true
+  agent: '0.4.0'
 features: [logs-explore, log-processing]
 ---
 
 Open **Logs** in the console. It has two tabs:
 
-- **Overview** shows log volume, errors and warnings, and request statistics across your servers.
-- **Explore** is where you search individual lines. The rest of this page is about Explore.
+- **Overview**: how many lines, errors and requests arrive over time.
+- **Explore**: the lines themselves, to search, filter or follow live.
 
-## Filter lines
+The server and time range you pick carry over when you switch tabs: spot a spike on **Overview**, open **Explore**,
+and you see the lines behind it. You see lines only from servers you have access to.
 
-Click the funnel to add a filter, a chip to change it, and **×** to remove it. You can filter by:
+<Prerequisites>
+  - At least one [log source](/docs/logs/collect) is collecting lines.
+</Prerequisites>
 
-| Filter | Example |
+## Overview
+
+<Screenshot file="logs/logs-overview.png" alt="The Logs Overview tab with Server and Environment filters, the Health row, and charts of log lines by server and of errors and warnings" />
+
+Filter by **Server** and **Environment**, and pick a time range. The page has three rows:
+
+- **Health**: **Servers online**, **Log lines**, **Errors** and **Warnings** in the range (with their share of all
+  lines), and **Last log received**.
+- **Volume**: **Log lines by server** and **Errors & warnings**, in lines per minute.
+- **Requests**: request rate by status and response times (p50, p95, p99), from the request lines Infra24 finds in
+  your logs. Choose a log source in the list at the top right to see one application. See
+  [Request fields are read](/docs/logs/processing#request-fields-are-read).
+
+## Search lines
+
+<Screenshot file="logs/explore.png" alt="The Explore tab with the filter bar, a histogram of loaded lines by level, status chips and a table of log lines" />
+
+<Steps>
+
+<Step>
+
+### Pick a time range
+
+**Last 15 minutes**, **30 minutes**, **1 hour** (the default), **6 hours**, **24 hours** or **7 days**, or **Custom**
+to set **From** and **To**. Choose **Refresh** to load the newest lines.
+
+</Step>
+
+<Step>
+
+### Add filters
+
+Click the filter bar and pick a field, then a value:
+
+| Filter | Values |
 | --- | --- |
-| Server | `api-prod-1` |
-| Application | the log source name, for example `orders-api` |
-| Level | `error`, `warn`, `info`, `debug`; pick several to see them together |
-| Text | any text in the message, typed into the search box |
+| **server** | One server. |
+| **application** | One log source name, for example `orders-api`. With a server picked, only its sources are listed. |
+| **level** | One or more of `error`, `warn`, `info`, `debug` and `unknown`. |
 
-Pick a time range: the last 15 or 30 minutes, 1, 6 or 24 hours, 7 days, or a **Custom** range. Choose **Load older
-lines** at the bottom to keep going back.
+Each filter shows as a chip. Click a chip to change it, or its **×** to remove it.
 
-<Callout title="Share what you see">
-  Filters and the time range are part of the page address. Copy the URL to send a teammate exactly the same view.
-</Callout>
+</Step>
+
+<Step>
+
+### Search the text
+
+Type in the filter bar to keep only lines that contain the text. The search:
+
+- matches the exact text, including spaces;
+- is case-sensitive: `Timeout` doesn't match `timeout`;
+- doesn't support wildcards or regular expressions;
+- takes up to 200 characters.
+
+</Step>
+
+</Steps>
+
+Results are newest first, 100 at a time. Choose **Load older lines** at the bottom for the next ones, until
+**No older lines in this range**.
+
+Above the results, a histogram shows when the loaded lines were written and how many there are of each level. For
+request lines, chips count **2xx**, **4xx** and **5xx** responses and show the **avg duration**.
+
+Switch between **Table**, with a column for each field, and **Raw**, the lines as they were written.
+
+## Read a line
+
+Click a line to open it.
+
+<Screenshot file="logs/explore-line-context.png" alt="An opened log line showing its fields, the raw line, View trace and Copy line, and the surrounding lines from the same source with the chosen line highlighted" />
+
+- **Fields** lists what Infra24 read from the line: server, application, level, timestamp, and for requests the method,
+  path, status and duration.
+- **Copy line** copies the line as stored.
+- **View trace** opens the request's trace, when the line carries a trace ID. See [APM overview](/docs/apm/overview).
+- **Show surrounding lines** shows the lines written just before and after it by the same source, with this one
+  highlighted. Choose **25 earlier** or **25 later** to see more, and **Hide** to close them.
 
 ## Follow lines live
 
-Turn on **Live** to stream new lines as they arrive. The view keeps the newest 200 lines.
+Switch on **Live** to see lines as the agents send them, newest at the bottom.
 
-- **Pause** stops the view from moving so you can read; **Resume** continues.
-- While live, the text filter applies to lines already in your browser.
+<Screenshot file="logs/explore-live.png" alt="Explore in Live mode, showing Streaming at 5.0 lines per second, Pause and Clear, and lines arriving from three applications" />
 
-## See what happened around a line
+- **Pause** stops the view so you can read; **Resume** continues. **Clear** empties it.
+- If you scroll up, a **new lines** button takes you back to the newest.
+- The view keeps the last 200 lines.
 
-Open a line and choose **Show surrounding lines** to see the lines written just before and after it by the same
-source. This is the quickest way to read the context of an error.
+The **server** and **application** filters choose which lines are streamed. The **level** filter and the text filter
+work in your browser, on the streamed lines only. In Live, the text filter isn't case-sensitive.
 
-If a line carries a trace ID, **View trace** opens the request in [Performance](/docs/apm/overview).
+Live shows lines that arrive while it is on; it doesn't load earlier ones. Switch Live off to search history.
 
 ## Save a search
 
-Set your filters, then save them under a name such as `Payments errors` to reuse them in one click. Saved searches
-are kept in this browser only (up to 50) and aren't shared with your workspace.
+Choose **Saved**, name the current filters, text and time range, and save. Pick a saved search to apply it again.
+A preset range such as **Last 1 hour** is applied from now.
+
+Saved searches are stored in this browser for you and this workspace, up to 50. They aren't shared with your
+team and don't follow you to another browser.
+
+## Share a view
+
+The filters, the text and the time range are part of the page address. Copy the address to send a teammate the same
+view. A preset range such as **Last 1 hour** shows the last hour when they open it, not the hour you saw: use
+**Custom** to share a fixed window.
 
 ## Export lines
 
-Use the export menu to download the lines you have loaded as:
+Choose **Export**, then a format. The export contains exactly the lines loaded on screen (in Live, the lines in the
+view); load older lines first to include them.
 
-- **CSV**, for spreadsheets,
-- **JSON**,
-- **Plain text** (`.log`).
+<Screenshot file="logs/explore-export.png" alt="The Export menu open with CSV, JSON and plain text options, each showing the number of lines" />
 
-## How lines are prepared
+| Format | Contents |
+| --- | --- |
+| **CSV (spreadsheets)** | Columns `timestamp`, `level`, `server`, `application`, `message`. |
+| **JSON** | The same fields, one object per line. |
+| **Plain text (.log)** | One entry per line, multi-line entries kept. |
 
-Before a line is stored, Infra24:
+The file is named `infra24-logs-` followed by the date and time, and is created in your browser. Lines are exported
+as stored, so secrets [masked at ingest](/docs/logs/processing#secrets-and-personal-data-are-masked) stay masked.
 
-- joins multi-line entries such as stack traces into one line,
-- masks common secrets such as passwords, tokens, API keys, cookies and private keys,
-- sets the level (error, warn, info or debug) from the line or, for journald, from its priority.
+## Troubleshooting
+
+| You see | What to do |
+| --- | --- |
+| **No lines match these filters** | Widen the time range or remove a filter. Check the text's capitals: history search is case-sensitive. |
+| No lines at all | Check the server's **Sources** tab: a source must be collecting. See [Collect logs](/docs/logs/collect#troubleshooting). |
+| **Could not load logs** | Choose **Retry**. If it keeps failing, narrow the time range or add a server or application filter. |
+| A message that too many log queries are running | Wait a few seconds and try again, or narrow the time range. |
+| **Connecting to the live stream…** stays | Check your network, then switch Live off and on. |
+| **Waiting for new lines** | Live is connected but nothing matching has arrived. Check the server and application filters. |
+| **No streamed lines match this filter** | Lines are arriving, but your level or text filter hides them. Clear it. |
+| A line has the level **unknown** | Nothing in the line gives a level. See [The level is set](/docs/logs/processing#the-level-is-set). |

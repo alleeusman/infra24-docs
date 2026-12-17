@@ -1,0 +1,111 @@
+---
+title: How logs are processed
+description: What happens to a log line between your server and the Logs page, from multi-line entries to masking, levels and request fields.
+status: unreleased
+requires:
+  backend: true
+  console: true
+  agent: '0.4.0'
+features: [log-processing]
+---
+
+Every line goes through the same steps, on the server and in your workspace, before you can search it. Nothing needs
+setting up: knowing the steps helps you read what Logs shows.
+
+```mermaid
+flowchart LR
+  A["Application<br/>(Docker, journald or files)"] --> B["Agent<br/>joins multi-line entries,<br/>batches and buffers"]
+  B -->|HTTPS| C["Your workspace<br/>masks secrets, sets the level,<br/>reads request fields"]
+  C --> D["Logs<br/>Overview and Explore"]
+```
+
+## On the server
+
+### Multi-line entries are joined
+
+A stack trace or a wrapped message arrives as one entry, not as one line per row. The agent adds a line to the entry
+before it when the line:
+
+- starts with a space or a tab, as stack frames do;
+- starts with `Traceback (most recent call last):`, `Caused by:`, `During handling of the above exception`,
+  `The above exception was the direct cause` or `... 12 more`;
+- is an exception name such as `java.lang.IllegalStateException: …` or `TypeError: …`.
+
+An entry is closed when a new one starts, after 1.5 seconds without a new line, or at 200 lines. In Explore, a joined
+entry shows its first line, and the rest when you open it.
+
+### Very long entries are cut
+
+An entry longer than 60,000 characters is cut to that length.
+
+### Lines are batched and buffered
+
+The agent sends lines in batches, at most 5 seconds after the first line of a batch. If your workspace can't be
+reached, it keeps them on disk and sends them when the connection is back. See [Requirements](/docs/reference/requirements#disk)
+for the buffer size.
+
+## In your workspace
+
+### Secrets and personal data are masked
+
+Infra24 masks these before a line is stored or streamed. The original value is never stored.
+
+| Found in a line | Shown as |
+| --- | --- |
+| Values of keys such as `password`, `secret`, `token`, `api_key`, `X-Api-Key`, `clientSecret`, in JSON or `key=value` form | `***` |
+| `Authorization` headers, Bearer tokens and JWTs | `***` |
+| Cookie values in `Cookie` and `Set-Cookie` headers (names and attributes stay) | `***` |
+| Passwords in connection URLs, `postgres://app:secret@db` | `postgres://app:***@db` |
+| One-time codes in sentences, `verification code: 482913` | `***` |
+| AWS access key IDs, and keys with known prefixes (Stripe, GitHub, GitLab, Slack, `sk-…`) | `***` |
+| Private keys (PEM blocks) | `[private key]` |
+| Card numbers | the last four digits, `****1234` |
+| Email addresses | the first character and the domain, `j***@example.com` |
+
+Masking looks for known patterns, so it can't catch everything. It doesn't mask, for example, a password written in a
+plain sentence, phone numbers, customer IDs or IP addresses. Keep secrets and personal data out of your logs where you
+can.
+
+JSON lines stay valid JSON: only the values are replaced.
+
+### The level is set
+
+Each entry gets one level: **error**, **warn**, **info**, **debug**, or **unknown** when nothing in the line says.
+Infra24 uses the first of these it finds:
+
+1. A level field in a JSON line: `level`, `severity`, `lvl`, `log_level` or `loglevel`.
+2. A level marker near the start of the line, such as `[ERROR]`, `level=warn`, `severity: error` or ` WARN `.
+3. For a request line, its HTTP status: 5xx is **error**, 4xx is **warn**, anything else **info**.
+4. For journald, the entry's priority: 0 to 3 **error**, 4 **warn**, 5 and 6 **info**, 7 **debug**.
+
+Other names count as the nearest level: `fatal`, `critical`, `panic` and `err` as **error**, `warning` as **warn**,
+`notice` as **info**, and `trace` as **debug**.
+
+Markers are looked for only near the start of a line, so a message such as `retrying, no error yet` isn't an error.
+
+### Request fields are read
+
+When a line describes an HTTP request, Infra24 reads its method, path, status and duration. It understands:
+
+- JSON lines with fields such as `method`, `path`, `status` and `duration_ms`;
+- Nginx and Apache access logs (combined and common formats), with the response time when the log format adds it
+  as `rt=` or `request_time=`, for example `rt=$request_time` in Nginx;
+- plain text lines such as `GET /orders 200 34ms`.
+
+Query strings are dropped and IDs in paths are folded, so `/orders/1234` and `/orders/5678` count as `/orders/:id`. These fields feed
+the request charts on the Logs **Overview** and on dashboards, and show when you open a line in Explore.
+
+### Trace IDs are linked
+
+A line that carries a trace ID, in a field such as `trace_id`, `traceId` or `trace.id`, or a W3C `traceparent`, gets
+a **View trace** link in Explore. See [APM overview](/docs/apm/overview).
+
+### Time
+
+Each line is stored with the timestamp the agent sends, not a time written inside the message. Explore shows times in
+your browser's time zone.
+
+## Related
+
+- [Collect logs](/docs/logs/collect)
+- [Search and explore logs](/docs/logs/explore)

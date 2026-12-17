@@ -1,0 +1,153 @@
+---
+title: Dashboards
+description: Start from a template, add and arrange panels, pick the servers and time range, and share, export or restore dashboards.
+status: unreleased
+requires:
+  backend: true
+  console: true
+  agent: '0.6.0'
+features: [dashboards, host-metrics]
+---
+
+A dashboard puts the metrics and logs you care about on one page, across all your servers or one at a time. Open
+**Dashboards** in the console.
+
+<Prerequisites>
+  - At least one server sends data. See [Install the agent](/docs/agent/install).
+</Prerequisites>
+
+## Start from a template
+
+The first time you open **Dashboards**, choose a starting point. A preview shows each one with your servers' data
+from the last hour; panels without data yet show example data, marked **Example**.
+
+<Screenshot file="metrics/dashboard-templates.png" alt="Set up your dashboard, with the Server health, Web app, PostgreSQL, Logs and errors, Fleet overview and Blank starting points, and a preview of Server health" />
+
+| Template | Shows |
+| --- | --- |
+| **Server health** | CPU, memory, disk, load, network, API traffic, top endpoints and recent errors. |
+| **Web app** | Request rate, errors and latency from your access and app logs, plus Nginx. |
+| **PostgreSQL** | Database up or down, connections, throughput, cache and slow queries, next to the host resources. |
+| **Logs & errors** | Log volume, errors and warnings by application. |
+| **Fleet overview** | Every server side by side: which one is busiest, fullest or noisiest. Most useful with two or more servers. |
+| **Blank** | Nothing: add panels yourself. |
+
+Templates marked **Recommended** match the data your workspace already sends (**Fleet overview** needs at least two
+servers for that). Choose one, then **Use …**. Choose
+**Skip for now** to decide later. The dashboard you create is private to you and becomes your home dashboard.
+
+To create another one later, open the menu next to the dashboard's name and choose **New dashboard**.
+
+## Read a dashboard
+
+- **Servers**: the list beside **Dashboards** at the top shows **All servers** or one server. Every panel follows it.
+- **Time range**: from **Last 15 minutes** to **Last 7 days**, with zoom buttons beside it.
+- **Refresh**: how often panels update. For long ranges, dashboards update less often: at least every minute for
+  ranges over 6 hours, and at least every 5 minutes for ranges over a day.
+- Each chart's legend lists the minimum, maximum, mean and last value of each series.
+
+## Edit a dashboard
+
+Choose **Edit** or press <kbd>E</kbd>. Only the person who made a dashboard can change it.
+
+<Screenshot file="metrics/dashboard-editing.png" alt="A dashboard in edit mode, with the Editing bar showing Undo, Redo, Add panel, Discard and Save, and edit, swap, duplicate and remove buttons on each panel" />
+
+| To | Do this |
+| --- | --- |
+| Move a panel | Drag it anywhere. |
+| Resize it | Drag its bottom-right corner. |
+| Swap two panels | Choose ⇄ on one, then pick the other. |
+| Give a row equal widths | Choose the round button left of the row. |
+| Edit, duplicate or remove a panel | Use the buttons at its top right. |
+| Undo or redo | <kbd>⌘</kbd> <kbd>Z</kbd> and <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd>, or the arrows in the bar. |
+
+Choose **Save** or press <kbd>⌘</kbd> <kbd>S</kbd> to keep your changes, or **Discard** to drop them. The console
+asks before you leave with unsaved changes.
+
+A dashboard holds up to 48 panels, and up to 6 side by side.
+
+## Add a panel
+
+Choose **Add panel** while editing.
+
+<Screenshot file="metrics/panel-editor.png" alt="The panel editor with a CPU usage preview, the metric list under What to show, Show as set to Time series, Split by and Title" />
+
+<Steps>
+
+<Step>
+
+### 1. What to show
+
+Search for a metric, for example `cpu`, `disk`, `errors` or `latency`, and pick it. Each one has a short description.
+Choose **Text note** for a heading or a note, for example what to watch or whom to call.
+
+For the metrics available, see [Host metrics](/docs/metrics/host-metrics#what-is-collected). Metrics read from your
+logs, such as **Log lines**, **Error lines**, **Requests** and **Latency p95**, are also listed.
+
+</Step>
+
+<Step>
+
+### 2. Show as
+
+| Type | Use it for |
+| --- | --- |
+| **Time series** | How a value changes over time. |
+| **Stat** | One current number, with a small trend line. |
+| **Gauge** | One value against its range, such as a percentage. |
+| **Bars** | Comparing servers or other groups. |
+| **Table** | Several groups with their values, such as the busiest endpoints. |
+| **Log lines** | Recent lines from your logs. |
+| **Text** | A note. |
+
+The editor offers only the types that suit the metric, and marks the ones recommended for it.
+
+</Step>
+
+<Step>
+
+### 3. Split by
+
+Choose how to group the series: **Each server**, **All servers combined**, or, where the metric has them, **Mount**,
+**Device**, **CPU mode**, **Connection state**, **Service**, **Container**, **Log level**, **Status class (2xx,
+5xx…)** or **Endpoint (method + route)**.
+
+</Step>
+
+</Steps>
+
+Optionally change the **Title**, check the preview at the top, and choose **Add panel**. Units come with the metric;
+there are no settings for units or thresholds.
+
+## Manage dashboards
+
+Open the menu next to the dashboard's name and choose **Manage dashboards**. Each dashboard shows whether it is
+**Private to you**, **Shared by you** or **Shared with you · read-only**. Its menu has:
+
+| Action | What it does |
+| --- | --- |
+| **Set as home** | Opens this dashboard when you open **Dashboards**. |
+| **Make workspace home** | The home for everyone who hasn't picked their own. |
+| **Rename** | Only the person who made it can rename it. |
+| **Duplicate** | A private copy you can change, also of a dashboard shared with you. |
+| **Share with workspace** | Everyone in the workspace can view and duplicate it; only you can change it. Needs a role that may share dashboards. |
+| **Make private** | Stops sharing. Anyone using it as their home dashboard loses it. |
+| **Export JSON** | A file you can import into another workspace. |
+| **Version history** | Earlier saves, newest first. |
+| **Delete** | Removes the dashboard. The data behind it stays; only the panels go. |
+
+**Import** a file exported from Infra24 (`.json`) to create a new dashboard, private to you.
+
+### Restore an earlier version
+
+Open **Version history**. The last 30 saves are kept. Choose **Restore** on a version to save it as the current one;
+the version you replace stays in the history. Only the person who made the dashboard can restore it.
+
+## Troubleshooting
+
+| You see | What to do |
+| --- | --- |
+| **This dashboard has no panels yet** | Choose **Edit**, then **Add panel**. |
+| **No data** in a panel | Nothing was sent for that metric in the range. Widen the range, check the server picked at the top, and check that the metric applies to your servers: some are Linux only, and service metrics need a [service check](/docs/metrics/host-metrics#service-checks). |
+| **Couldn’t load** in a panel | Refresh the page. If it keeps failing, pick a shorter range or one server. |
+| You can't change a dashboard | Someone else made it. **Duplicate** it to get your own copy. |

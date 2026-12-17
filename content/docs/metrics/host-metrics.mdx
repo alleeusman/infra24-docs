@@ -1,0 +1,190 @@
+---
+title: Host metrics
+description: The CPU, memory, disk, network and service metrics the agent collects, where to see them, and how to add PostgreSQL, Nginx and Docker checks.
+status: unreleased
+requires:
+  backend: true
+  console: true
+  agent: '0.6.0'
+features: [host-metrics, service-checks]
+---
+
+The agent collects host metrics from the moment it is installed: there is nothing to turn on. It reads them every
+15 seconds. Service checks for PostgreSQL and Nginx are added per server; Docker containers are checked when Docker
+is running.
+
+## See a server's metrics
+
+Open **Servers**, choose a server: its **Overview** tab opens.
+
+<Screenshot file="metrics/server-overview.png" alt="A server's Overview tab with CPU now, Memory now, Disk / used and 5xx errors tiles, and the CPU and memory and load average and network charts" />
+
+| Row | Shows |
+| --- | --- |
+| **Health** | **CPU now**, **Memory now**, **Disk / used** (the fullest filesystem), and **5xx errors** in the range. Below: **CPU & Memory %**, and **Load average & network** (load in cores busy, network in MB/s). Each chart's legend lists the minimum, maximum, mean and last value. |
+| **Services** | The [service checks](#service-checks) set up for the server. Hidden when it has none. |
+| **Recent errors** | The latest error lines from the server's logs. |
+
+Pick a time range from **Last 15 minutes** to **Last 7 days** (the default is **Last 1 hour**), or use the zoom
+buttons beside it. The refresh list sets how often the page updates: **Off**, 5, 10 (the default) or 30 seconds, 1 or
+5 minutes.
+
+To compare servers or show more metrics, use [Dashboards](/docs/metrics/dashboards).
+
+## What is collected
+
+| Area | Metrics | Unit |
+| --- | --- | --- |
+| CPU | Usage, by mode (user, system, I/O wait, nice), I/O wait, load average (1, 5 and 15 minutes), cores | %, load, count |
+| Memory | Memory used (cache that can be freed counts as free), swap used and swap activity, out-of-memory kills | %, bytes, bytes/s, count |
+| Disks | Space used and free, inodes used, per mount; bytes and operations read and written, per device | %, bytes, bytes/s, per second |
+| Network | Traffic and packets in and out, errors, per interface | bytes/s, per second |
+| System | Uptime | seconds |
+| TCP | Connections by state, established connections | count |
+| Services and containers | CPU and memory per systemd service and per Docker container | %, bytes |
+
+**Linux only:** TCP connections, and CPU and memory per service and container.
+
+To keep the numbers meaningful, the agent leaves out virtual filesystems (such as `tmpfs` and `overlay`), loop and RAM
+disks, and the loopback and Docker network interfaces.
+
+## Service checks
+
+Service checks tell you whether PostgreSQL and Nginx answer, and show their main numbers. Set them up on the server's
+**Sources** tab, in **Service checks**, then choose **Save changes**. The agent picks them up within a minute and
+checks every 15 seconds.
+
+<Screenshot file="metrics/service-checks.png" alt="The Service checks panel with the Check PostgreSQL on this server option, the section for a database on another machine, and the Nginx status page address" />
+
+Results show in the **Services** row of the server's **Overview**:
+
+<Screenshot file="metrics/server-services.png" alt="The Services row showing PostgreSQL Up, PostgreSQL connections, Nginx Up and Nginx requests per second" />
+
+### PostgreSQL
+
+**On the same server as the agent:** select **Check PostgreSQL on this server**. The agent finds PostgreSQL itself,
+also in Docker, and needs no password. Under the option, the console says whether it found PostgreSQL; it looks again
+every minute.
+
+**On another machine, or a database that asks for a password:** open **Database on another machine, or one that asks
+for a password**.
+
+<Steps>
+
+<Step>
+
+### Create a monitoring user
+
+On the database, create a read-only user. `psql` asks for its password:
+
+```bash title="On the database server"
+sudo -u postgres psql -c "CREATE ROLE infra24 LOGIN; GRANT pg_monitor TO infra24;"
+sudo -u postgres psql -c "\password infra24"
+```
+
+</Step>
+
+<Step>
+
+### Enter the connection string
+
+In **Connection string**, enter the database address without the password, for example
+`postgresql://infra24@db.example.com:5432/postgres`. This turns off **Check PostgreSQL on this server**. Save.
+
+</Step>
+
+<Step>
+
+### Give the agent the password
+
+On the server with the agent, run the command the console shows. It asks for the password at a hidden prompt, so the
+password never reaches the shell history or Infra24:
+
+```bash title="On your server"
+printf 'PostgreSQL password: '; read -rs LOGDECK_PG_PASSWORD; echo; export LOGDECK_PG_PASSWORD
+curl -sSL https://acme.infra24.io/api/agent/install.sh | sudo --preserve-env=LOGDECK_PG_PASSWORD LOGDECK_PG_HOST=db.example.com bash
+unset LOGDECK_PG_PASSWORD
+```
+
+`LOGDECK_PG_HOST` is the database's host: the agent sends the password to that host only. Without it, the check
+shows **Down**.
+
+</Step>
+
+</Steps>
+
+The server with the agent needs `psql` (the `postgresql-client` package). For the settings behind this, see
+[Agent configuration](/docs/agent/configuration#postgresql-service-check).
+
+### Nginx
+
+Nginx publishes its live numbers on a status page. The agent reads it from the server itself.
+
+<Steps>
+
+<Step>
+
+### Add the status page
+
+Add it on a port only the server can reach:
+
+```bash title="On your server"
+sudo tee /etc/nginx/conf.d/infra24-status.conf >/dev/null <<'NGINX'
+server {
+    listen 127.0.0.1:8080;
+    location = /nginx_status { stub_status; }
+}
+NGINX
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+</Step>
+
+<Step>
+
+### Enter its address
+
+In **Nginx**, enter `http://127.0.0.1:8080/nginx_status` and save.
+
+</Step>
+
+</Steps>
+
+The check reads requests and connections, not Nginx's logs. For those, add `/var/log/nginx/access.log` as a
+[log source](/docs/logs/collect#nginx).
+
+### Docker containers
+
+When Docker runs on the server, the agent checks every container every 15 seconds, including stopped ones. There is
+nothing to set up. Use the **Containers running**, **Containers stopped** and **Container restarts** metrics on a
+[dashboard](/docs/metrics/dashboards): split by container, they show which containers are up and which keep
+restarting.
+
+### Turn a check off
+
+Clear the option or the address and save. Its **Services** tile disappears and its **Service down** alert can no
+longer fire.
+
+## Minimum agent versions
+
+| Feature | Agent |
+| --- | --- |
+| Host metrics | 0.3.0 |
+| PostgreSQL and Nginx checks | 0.4.0 |
+| Docker containers, TCP connections, per-service CPU and memory, PostgreSQL details (transactions, cache hit ratio, size, deadlocks, longest query), Nginx dropped connections | 0.6.0 |
+| **Check PostgreSQL on this server**, without a password | 0.7.0 |
+| `LOGDECK_PG_HOST` for a database on another machine | 0.9.0 |
+
+When the agent is too old for service checks, the panel says so: update it from the **Agent** tab. See
+[Update the agent](/docs/agent/manage#update-the-agent).
+
+## Troubleshooting
+
+| You see | What to do |
+| --- | --- |
+| **No data from this server yet** with **Connect the agent** | The agent has never connected. See [Install the agent](/docs/agent/install). |
+| Charts stop at some point | The agent stopped sending. Check that the server shows **Online**, then [check the agent](/docs/agent/manage#check-the-agent-on-the-server). |
+| **No PostgreSQL found on this server yet** | The agent hasn't found PostgreSQL on this server. Check that it runs here; for a database elsewhere, use a connection string. |
+| PostgreSQL shows **Down** | The agent can't reach or sign in to the database. Check the connection string, the password, `LOGDECK_PG_HOST` and that `psql` is installed. |
+| Nginx shows **Down** | Check that `curl http://127.0.0.1:8080/nginx_status` works on the server. |
+| A dashboard panel shows **No data** | The servers send nothing for that metric in the range, for example a Linux-only metric on macOS, or a service check that isn't set up. See [Dashboards](/docs/metrics/dashboards#troubleshooting). |

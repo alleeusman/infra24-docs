@@ -76,7 +76,8 @@ lib/
   site.ts                  Site name, URLs and descriptions
   source.ts                Content source, frontmatter schema and status filter
   status.ts                Status values and preview switch
-scripts/                   Content and output checks
+scripts/                   Content and output checks, screenshot copy step
+assets/screenshots/        Console screenshots (copied to public/ only when a visible page uses them)
 public/_headers            Cloudflare Pages response headers
 ```
 
@@ -91,9 +92,25 @@ public/_headers            Cloudflare Pages response headers
 | `<Cards>` / `<Card>` | Links to next pages |
 | A `mermaid` code block, or `<Mermaid chart="..." />` | Diagrams, themed for light and dark mode |
 | A `package-install` code block | npm, pnpm, yarn and bun install commands as tabs |
-| Images (`![alt](./file.png)`) | Zoomable; missing files fail the build |
+| `<Screenshot file="logs/explore.png" alt="..." />` | Console screenshots, from `assets/screenshots/` (see below) |
+| Images (`![alt](./file.png)`) | Zoomable; missing files fail the build. Not for console screenshots |
 
 Code blocks are highlighted, have a copy button, and accept a `title="..."` attribute.
+
+### Screenshots
+
+Console screenshots live in `assets/screenshots/<section>/`, outside `public/`. Before every `dev` and `build`,
+`scripts/sync-screenshots.mjs` copies into `public/screenshots/` (gitignored) only the files that visible pages use:
+published pages in a production build, every page in a preview. So a screenshot used only by a draft or unreleased page
+never reaches the published site.
+
+- `check:content` fails on a missing file, a `<Screenshot>` without a descriptive `alt`, or an unused file in
+  `assets/screenshots/`.
+- `check:output` fails if `out/screenshots/` holds a file no published page uses (for example after running
+  `next build` directly, which skips the copy step).
+
+Take screenshots from an isolated demo workspace with synthetic data only: never production, customer data, real
+addresses or tokens. Crop to the main content, about 1600 px wide.
 
 ### Branding
 

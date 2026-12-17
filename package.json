@@ -3,9 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/sync-screenshots.mjs",
     "dev": "next dev",
+    "predev:preview": "DOCS_PREVIEW=1 node scripts/sync-screenshots.mjs",
     "dev:preview": "DOCS_PREVIEW=1 next dev",
+    "prebuild": "node scripts/sync-screenshots.mjs",
     "build": "next build",
+    "prebuild:preview": "DOCS_PREVIEW=1 node scripts/sync-screenshots.mjs",
     "build:preview": "DOCS_PREVIEW=1 next build",
     "start": "serve out",
     "lint": "biome check",

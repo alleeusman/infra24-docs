@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Checks on the static export in out/, after `npm run build`.
-// Fails on: draft/unreleased leaks, broken internal links or anchors, missing required files, or a preview build.
+// Fails on: draft/unreleased leaks (pages, text and screenshots), broken internal links or anchors, missing required files, or a preview build.
 // With --links-only (after `npm run build:preview`): only required files, links, anchors and the sitemap, so links
 // on draft and unreleased pages are checked before they are published.
 import fs from 'node:fs';
 import path from 'node:path';
 import { CONTENT_DIR, contentPages, fingerprints, OUT_DIR, report, walk } from './lib.mjs';
+import { screenshotRefs } from './screenshots.mjs';
 
 if (!fs.existsSync(OUT_DIR)) {
   console.error('✗ out/ not found: run `npm run build` first');
@@ -81,6 +82,12 @@ if (!linksOnly) {
     for (const [file, text] of texts)
       if (forms.some((form) => text.includes(form)))
         leaks.push(`${dir}/ (no published page): folder "${title}" in ${file}`);
+  }
+  // Screenshots in the output must all be used by published pages.
+  const publishedShots = new Set(published.flatMap((p) => screenshotRefs(p.body)));
+  for (const f of files.map(rel).filter((f) => f.startsWith('screenshots/'))) {
+    if (!publishedShots.has(f.slice('screenshots/'.length)))
+      leaks.push(`out/${f}: screenshot not used by any published page`);
   }
   ok = report(`no draft or unreleased content (${hidden.length} hidden pages checked)`, [...new Set(leaks)]) && ok;
 }

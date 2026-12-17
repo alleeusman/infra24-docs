@@ -8,10 +8,12 @@ import type { MDXComponents } from 'mdx/types';
 import { DocsSections } from '@/components/docs/docs-sections';
 import { Mermaid } from '@/components/docs/mermaid';
 import { Prerequisites } from '@/components/docs/prerequisites';
+import { Screenshot } from '@/components/docs/screenshot';
 
 /**
  * Components available in every MDX page without importing them:
- * Callout, Cards/Card, Steps/Step, Tabs/Tab, Mermaid (or a ```mermaid block), Prerequisites, and zoomable images.
+ * Callout, Cards/Card, Steps/Step, Tabs/Tab, Mermaid (or a ```mermaid block), Prerequisites,
+ * Screenshot (console screenshots from assets/screenshots/), and zoomable images.
  */
 export function getMDXComponents(components?: MDXComponents) {
   return {
@@ -26,6 +28,7 @@ export function getMDXComponents(components?: MDXComponents) {
     Tabs,
     Mermaid,
     Prerequisites,
+    Screenshot,
     DocsSections,
     ...components,
   } satisfies MDXComponents;

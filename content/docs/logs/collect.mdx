@@ -1,0 +1,172 @@
+---
+title: Collect logs
+description: Add log sources so the agent collects an application's logs from Docker, systemd/journald or log files.
+status: unreleased
+requires:
+  backend: true
+  console: true
+  agent: '0.4.0'
+features: [log-sources, service-checks]
+---
+
+A **log source** tells the agent which application to collect logs from. You give it a name and the port the
+application listens on, and the agent works out where its logs are. Every line it sends is tagged with the source's
+name, which you then use to filter logs.
+
+<Prerequisites>
+  - The agent is installed and **Online** on the server. See [Install the agent](/docs/agent/install).
+  - Your role lets you manage servers.
+</Prerequisites>
+
+## Add a log source
+
+<Steps>
+
+<Step>
+
+### Open the server's sources
+
+Open **Servers**, choose the server, then the **Sources** tab, and choose **Add log source**.
+
+</Step>
+
+<Step>
+
+### Name it and give its port
+
+- **Name**: the application, for example `orders-api`. 2 to 120 characters: letters, numbers, spaces and single
+  hyphens. This is the **application** you filter by in Logs.
+- **Port**: the port the application listens on, for example `5000`.
+
+Each name and each port can be used once per server.
+
+</Step>
+
+<Step>
+
+### Choose how logs are collected
+
+Leave **How logs are collected** on **Auto-detect** unless you know better. See
+[How Auto-detect works](#how-auto-detect-works) and [Set the collection yourself](#set-the-collection-yourself).
+
+<Screenshot file="logs/add-log-source.png" alt="The Add log source dialog with Name, Port, How logs are collected set to Auto-detect, and the Enabled switch" />
+
+</Step>
+
+<Step>
+
+### Save and check
+
+Choose **Add log source**. The agent picks up the change within about a minute, then the source appears on the
+**Sources** tab with how it is collected:
+
+<Screenshot file="logs/sources-tab.png" alt="The Sources tab of a server, listing orders-api collected from Journald, nginx from a file and postgresql from Docker, each with its port" />
+
+Each row shows a badge (**Docker**, **Journald** or **File**), where the logs come from (a container, a systemd unit
+or file paths) and the port. Choose **Open logs** to see the lines in [Explore](/docs/logs/explore).
+
+</Step>
+
+</Steps>
+
+The agent collects lines written from now on. It doesn't send what the application wrote before the source was
+added.
+
+## How Auto-detect works
+
+The agent finds the process listening on the port, then tries in this order:
+
+1. **Docker**: the process runs in a container. The agent reads the container's output.
+2. **systemd**: the process belongs to a systemd service whose journal it can read. The agent reads that service's
+   journal.
+3. **Log files**: `*.log` files in the process's `logs`, `log` or `var/log` folder, or `.log` files the process has
+   open.
+
+If none of these works, the source isn't collected and its row says why. See [Troubleshooting](#troubleshooting).
+
+The agent looks again every 30 seconds by default, for example after a container restarts. To change the interval, see
+[Agent configuration](/docs/agent/configuration#timing).
+
+## Set the collection yourself
+
+Pick a method in **How logs are collected** when Auto-detect picks the wrong one, or the application doesn't listen on
+a port the agent can see.
+
+| Method | You fill in | Notes |
+| --- | --- | --- |
+| **Docker** | **Container**: the container name, as `docker ps` shows it. | Not tested on macOS. |
+| **Systemd / Journald** | **Systemd unit**, for example `orders-api`. | `.service` is added when the name has no dot. Linux only. |
+| **Files** | **Log paths**: one or more files, folders or patterns. | Collected even when the application is stopped. |
+
+### Log paths
+
+Choose **Add path** for each one, up to 50.
+
+| You enter | The agent reads |
+| --- | --- |
+| A file, `/var/log/nginx/access.log` | That file. It may not exist yet, as long as its folder does. |
+| A folder, `/var/log/myapp` | The `*.log` files in it. |
+| A pattern, `/var/log/myapp/*.log` | The files that match. |
+
+The agent follows a file when it is rotated, so it doesn't miss or repeat lines.
+
+### Narrow a journal
+
+With **Systemd / Journald** you can also:
+
+- turn on **Filter journal by PID**, to keep only lines from the process on the port, when one unit runs several
+  processes;
+- add **Journal matches**: a journal field in capitals, for example `SYSLOG_IDENTIFIER`, and one or more values,
+  comma-separated, for example `api, worker`.
+
+These options are ignored for the other methods.
+
+## Common setups
+
+### Nginx
+
+Add a source named `nginx` on port `80`, set to **Files**, with the path `/var/log/nginx/access.log`. Infra24 reads
+the method, path and status of each request from the access log, and the response time if your log format
+adds it as `rt=$request_time`. See [Request fields are read](/docs/logs/processing#request-fields-are-read). To also
+check that Nginx is up and see its request rate, add the [Nginx service check](/docs/metrics/host-metrics#nginx).
+
+### PostgreSQL
+
+Add a source on port `5432`. Auto-detect finds PostgreSQL in Docker or as a systemd service. For PostgreSQL that
+writes to log files, set **Files** and the log folder, for example `/var/log/postgresql`. To check that PostgreSQL is
+up and see its connections, add the [PostgreSQL service check](/docs/metrics/host-metrics#postgresql).
+
+### Applications in Docker
+
+Add a source with the port the container publishes. Auto-detect finds the container. If the port isn't published on
+the server, set **Docker** and the container name.
+
+## Turn a source off or delete it
+
+- Switch **Enabled** off to pause a source. Lines written while it is off are not collected.
+- Choose **Delete** to remove it. Logs already collected stay searchable.
+
+## Minimum agent version
+
+Log sources need agent 0.4.0 or later. Install the current agent to get every feature. See [Update the agent](/docs/agent/manage#update-the-agent).
+
+## Troubleshooting
+
+When a source can't be collected, its row on the **Sources** tab ends with a reason.
+
+| Reason | What it means | What to do |
+| --- | --- | --- |
+| `process_down` | Nothing is listening on the port. | Start the application, or check the port. For an application without a port, set **Files**. |
+| `no_docker_systemd_or_files` | The agent found the process but no container, journal or log files. | Set the method yourself. |
+| `docker_hint_unresolved` | The container wasn't found or isn't running. | Check the name with `docker ps`. |
+| `systemd_hint_unresolved` | The unit wasn't found or its journal can't be read. | Check the name with `systemctl status <unit>`. |
+| `explicit_log_paths_unreadable` | A log path's folder doesn't exist. | Fix the path. |
+
+A row can also show a message in red starting with **Not sent to the agent**: a field contains characters that
+aren't allowed, so the source isn't sent to the agent. Edit the source and correct the field the message names.
+
+**The agent runs in a container** and can't see processes on the server: set `LOGDECK_PORT_PROBE_HOST` (see
+[Agent configuration](/docs/agent/configuration#log-sources)), or set the method yourself.
+
+**No lines appear in Explore**: the source collects only new lines. Make the application write something, then check
+again within a minute. On macOS, journald isn't available: use **Files**.

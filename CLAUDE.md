@@ -109,8 +109,12 @@ preview build; it fails on a preview build by design. Run `npm run check:preview
 
 - Write for customers: task first, plain words, short sentences. One page per task or concept.
 - Use the MDX components in `components/mdx.tsx`: `Steps`/`Step`, `Tabs`/`Tab`, `Callout`, `Prerequisites`, `Cards`,
-  `Mermaid` (or a ```` ```mermaid ```` block), `package-install` code blocks.
+  `Mermaid` (or a ```` ```mermaid ```` block), `Screenshot`, `package-install` code blocks.
 - Images go in `public/` or next to the page; missing files fail the build.
+- Console screenshots go in `assets/screenshots/<section>/` and are shown with `<Screenshot file="..." alt="..." />`,
+  never from `public/`: only screenshots used by visible pages are copied into the build (`scripts/sync-screenshots.mjs`).
+  Capture them from an isolated demo with synthetic data only; never production, customer data, real addresses or
+  tokens.
 - Page order and section titles live in each folder's `meta.json`.
 - The QA fixtures in `content/docs/qa-fixtures/` must stay non-published; they are the leak test.
 

@@ -4,6 +4,9 @@
 # generated content
 .source
 
+# copied from assets/screenshots/ by scripts/sync-screenshots.mjs at build time
+/public/screenshots/
+
 # test & build
 /coverage
 /.next/

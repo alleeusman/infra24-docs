@@ -1,1 +1,1 @@
-{ "title": "Logs", "defaultOpen": true, "pages": ["explore"] }
+{ "title": "Logs", "defaultOpen": true, "pages": ["collect", "processing", "explore"] }
