@@ -1,0 +1,38 @@
+---
+title: Permissions and privacy
+description: What a connected AI app can see, who can connect one, and what is shared with the company behind the app.
+status: unreleased
+requires:
+  backend: true
+  console: true
+features: [mcp-console, mcp-launch]
+---
+
+## Permissions
+
+- **Read-only.** Connected apps can't create, change or delete anything in Infra24.
+- **Your own access, never more.** An app acts as the person who connected it, with their current role and server
+  access. If an owner limits your server access, the app sees the same servers as you from its next request.
+- **Each person connects their own apps.** Members connect and disconnect their own. A workspace owner can see and
+  disconnect every connection in the workspace, but can't connect an app as someone else.
+- **The owner decides for the workspace.** Nobody can connect an app until a workspace owner switches on **Settings ›
+  AI access**.
+
+A connection also ends when its person changes or resets their password, is suspended or removed, or when an owner
+switches AI access off. See [Manage AI apps](/docs/ai-apps/manage).
+
+## What is shared
+
+What a connected app reads (log lines, metric labels, alert notes, span names, attributes and error messages) is sent to
+the company behind that app and handled under its terms. Before you connect an app, check that your organisation allows
+sharing this data with it.
+
+Infra24 masks common secrets such as passwords, tokens, keys and credentials in URLs when logs and traces arrive, and
+again before a trace is returned to an app. Masking works by recognising patterns: names, addresses and other personal
+or sensitive information written as free text can't be detected, and are returned as written.
+
+To keep sensitive data out:
+
+- Don't log secrets or personal data in your applications.
+- Limit the server access of people whose apps shouldn't see certain servers.
+- Leave **AI access** switched off in workspaces whose data must not be shared.

@@ -1,0 +1,38 @@
+---
+title: Manage AI apps
+description: Switch AI access on or off for the workspace, and disconnect apps.
+status: unreleased
+requires:
+  backend: true
+  console: true
+features: [mcp-console, mcp-launch]
+---
+
+## Switch AI access on or off (owners)
+
+Open **Settings › AI access** and use **Allow AI apps**.
+
+- **Switching on** asks you to confirm, with a note on what is shared with the AI apps your members connect.
+- **Switching off** ends every connection in the workspace for good. Switching on again later restores nothing: every
+  member connects their apps again and approves them again.
+
+The same page lists every connection in the workspace with its member, when it was connected and last used, and its
+status, with **Disconnect**.
+
+## Disconnect an app
+
+Open **Settings › AI apps**. Under **Your connections**, choose **Disconnect** next to the app. It stops working at once.
+To use it again, connect it again.
+
+Removing the server from the app (for example `claude mcp remove`, or deleting the connector) may not end the
+connection in Infra24: check **Settings › AI apps** and disconnect it there too.
+
+## When a connection ends by itself
+
+A connection ends when its person:
+
+- changes or resets their password;
+- is suspended or removed from the workspace;
+
+or when an owner disconnects it or switches AI access off. Connections that haven't been used for a long time also
+expire. Ended connections stay in the list with the date and the reason.
