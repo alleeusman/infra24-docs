@@ -1,0 +1,51 @@
+---
+title: Troubleshoot AI apps
+description: Fix common problems when connecting or using an AI app with Infra24.
+status: unreleased
+requires:
+  backend: true
+  console: true
+features: [mcp-console, mcp-launch]
+---
+
+## New tools don't appear
+
+AI apps read the list of tools when they connect and keep it. After Infra24 adds tools, reconnect the app to see them:
+
+- **Claude Code:** run `/mcp`, choose the server and reconnect, or start a new session.
+- **Claude (web):** disconnect and connect the connector again in **Settings → Connectors**.
+- **Cursor:** in **Cursor Settings → MCP**, turn the server off and on again.
+
+Reconnecting uses your existing connection. You only sign in again if the connection has ended.
+
+## There is no AI apps page, or it says AI access is off
+
+A workspace owner must switch on **Settings › AI access** first. If you are the owner and don't see **AI access**,
+AI apps aren't available for your workspace yet.
+
+## The sign-in page says the request expired or was already answered
+
+Sign-in requests are short-lived and work once. Start the connection again from the app.
+
+## The sign-in page says you are signed in to another workspace
+
+Each workspace has its own MCP address. Sign out of the other workspace, or use the address from **Settings › AI apps**
+in the workspace you want to connect.
+
+## The app stopped working
+
+Check **Settings › AI apps › Your connections**. If the connection has ended (a password change, an owner switching AI
+access off or disconnecting it), connect the app again.
+
+## "Too many requests" or "busy"
+
+An app ran too many requests at once, or too many in a short time. Wait a minute and ask again; ask for fewer things at
+a time if it keeps happening.
+
+## The answer is empty or incomplete
+
+- Searches cover a limited time: up to 7 days for logs and metrics, 24 hours for trace searches. Ask for a shorter
+  range, or a specific server or service.
+- The app sees only the servers your account can see.
+- A very large trace is shortened to its most useful steps; one that is far too large can't be read. Ask for a smaller
+  trace from the same endpoint.

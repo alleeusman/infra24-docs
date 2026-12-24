@@ -1,0 +1,126 @@
+---
+title: Connect an AI app
+description: Let Claude, Claude Code or Cursor read your workspace's servers, logs, metrics, alerts and traces, with your own permissions.
+status: unreleased
+requires:
+  backend: true
+  console: true
+features: [mcp-console, mcp-tools-51, mcp-tools-52, mcp-tools-53, mcp-launch]
+---
+
+An AI app that supports the Model Context Protocol (MCP) can connect to your Infra24 workspace and answer questions such as
+"which servers had errors in the last hour?" or "why is checkout slow today?". It reads your workspace as you, read-only:
+it can't change anything.
+
+You never copy a password, token or key. The app sends you to Infra24 to sign in, you check what it asks for, and you
+approve it.
+
+<Prerequisites>
+
+- A workspace owner has switched on **Settings › AI access** (see [Manage AI apps](/docs/ai-apps/manage)).
+- One of the apps below.
+
+</Prerequisites>
+
+## Apps tested with Infra24
+
+| App | Tested |
+| --- | --- |
+| Claude Code | Yes |
+| Claude on the web (claude.ai) | Yes |
+| Cursor | Yes |
+
+Other apps that support remote MCP servers with sign-in may work, but they haven't been tested with Infra24. Claude
+Desktop hasn't been tested.
+
+## Find your workspace's MCP address
+
+Open **Settings › AI apps** in the console. **MCP server address** shows your workspace's address, with a **Copy**
+button. The same page shows the steps below for each app, with the address already filled in, and suggests a server
+name for your workspace.
+
+<Tabs items={['Claude Code', 'Claude (web)', 'Cursor']}>
+<Tab value="Claude Code">
+
+<Steps>
+<Step>
+
+Copy the command from **Settings › AI apps** (choose **Claude Code**) and run it in a terminal. It has this form:
+
+```bash
+claude mcp add --transport http <server-name> <mcp-server-address>
+```
+
+</Step>
+<Step>
+
+In Claude Code, run `/mcp`, choose the server and sign in when your browser opens.
+
+</Step>
+<Step>
+
+Check the request on the Infra24 page, then choose **Authorize**.
+
+</Step>
+</Steps>
+
+</Tab>
+<Tab value="Claude (web)">
+
+<Steps>
+<Step>
+
+In Claude on the web, open **Settings → Connectors** and choose **Add custom connector**.
+
+</Step>
+<Step>
+
+Give it a name and paste your workspace's MCP server address.
+
+</Step>
+<Step>
+
+Choose **Connect**, sign in to Infra24 if asked, check the request and choose **Authorize**.
+
+</Step>
+</Steps>
+
+</Tab>
+<Tab value="Cursor">
+
+<Steps>
+<Step>
+
+Copy the `mcp.json` snippet from **Settings › AI apps** (choose **Cursor**) into `.cursor/mcp.json` in your project, or
+into `~/.cursor/mcp.json` for every project. It has this form:
+
+```json
+{ "mcpServers": { "<server-name>": { "url": "<mcp-server-address>" } } }
+```
+
+</Step>
+<Step>
+
+Open **Cursor Settings → MCP**, find the server and choose **Connect**.
+
+</Step>
+<Step>
+
+Check the request on the Infra24 page, then choose **Authorize**.
+
+</Step>
+</Steps>
+
+</Tab>
+</Tabs>
+
+## What you approve
+
+The Infra24 page shows the app's name and where it sends you back, and asks for one permission: **Read workspace
+information**. That covers the workspace overview, your servers, their logs, metrics, alerts, application performance
+and traces: only what your account can already see. Check that the app is the one you just started. If you didn't start
+a connection, choose **Deny**.
+
+After you approve, the connection appears under **Your connections** in **Settings › AI apps**.
+
+Next: [What AI apps can do](/docs/ai-apps/tools).

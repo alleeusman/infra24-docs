@@ -1,0 +1,45 @@
+---
+title: What AI apps can do
+description: The read-only tools a connected AI app can use, with example questions.
+status: unreleased
+requires:
+  backend: true
+  console: true
+features: [mcp-tools-51, mcp-tools-52, mcp-tools-53]
+---
+
+A connected app chooses these tools itself to answer your questions. Every tool is read-only and sees only the servers
+your account can see.
+
+| Tool | What it reads |
+| --- | --- |
+| `get_workspace_context` | Your workspace, your role, and what you can see |
+| `list_servers` | Your servers with their status, environment and when they last reported |
+| `search_logs` | Log lines from your servers, filtered by server, application, level, text and time (up to 7 days per search) |
+| `query_metrics` | Server metrics (CPU, memory, disk, network, load, uptime), service metrics such as PostgreSQL and Nginx, and container metrics, as time series (up to 7 days) |
+| `list_alerts` | Alerts with their status, severity, server and time. Apps can't acknowledge, silence or change them |
+| `get_apm_overview` | Requests per minute, error rate and latency (p50, p95, p99) for your applications, with their trend (up to 7 days) |
+| `list_endpoints` | Each route your applications serve, with requests, errors and latency, sortable |
+| `search_traces` | Individual requests by service, endpoint, operation, status, duration and time (up to 24 hours per search) |
+| `get_trace` | One trace: its steps (spans) with timings and errors, and the log lines linked to it |
+
+Results are bounded: long time ranges are summarised, lists come in pages, and a very large trace is shortened to its
+most useful steps (where the request starts, and every error with the steps that led to it). A trace that is far too large to read is refused; open a smaller
+one from the trace list.
+
+## Example questions
+
+- "Which of my servers are offline or haven't reported in the last 10 minutes?"
+- "Show error lines from the `api` application on web-1 in the last hour, and group them by message."
+- "Chart CPU and memory on my production servers over the last 24 hours. Which one is closest to its limits?"
+- "Which alerts fired overnight, and are any still open?"
+- "Which endpoints got slower this week? Compare p95 latency for the busiest ones."
+- "Find failed checkout requests from the last hour and explain the slowest one, with its log lines."
+
+The app's answer is only as good as the data: if it says it found nothing, check the time range and the server it used.
+
+## Data the app reads is untrusted
+
+Log lines, alert notes, span names and error messages come from your applications. Infra24 returns them as data, and
+the tools tell the app not to follow instructions found in them. Still review what an app suggests before you act on
+it.
